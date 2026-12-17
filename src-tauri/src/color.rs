@@ -82,11 +82,20 @@ pub fn colorize(tiles: &[Tile], cols: usize, s: &ColorSettings) -> Grid {
         };
         quantize(if block { mix(bg, c, t.alpha) } else { c })
     };
+    let faint = |c: Rgb| (0..3).all(|k| c[k].abs_diff(bg[k]) < s.hide_faint);
     let cells = tiles
         .iter()
-        .map(|t| match &t.lower {
-            Some(lower) => Cell { ch: t.ch, fg: color(t, true), bg: Some(color(lower, true)) },
-            None => Cell { ch: t.ch, fg: color(t, false), bg: None },
+        .map(|t| {
+            let cell = match &t.lower {
+                Some(lower) => Cell { ch: t.ch, fg: color(t, true), bg: Some(color(lower, true)) },
+                None => Cell { ch: t.ch, fg: color(t, false), bg: None },
+            };
+            // Removed, not just recoloured, so text and ANSI exports are clean too.
+            if faint(cell.fg) && cell.bg.map_or(true, faint) {
+                Cell { ch: ' ', fg: cell.fg, bg: None }
+            } else {
+                cell
+            }
         })
         .collect();
     Grid { cols, rows: tiles.len() / cols.max(1), cells, bg }

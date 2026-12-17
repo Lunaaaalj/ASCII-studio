@@ -54,8 +54,9 @@ function sections(ui: Ui): Section[] {
     {
       title: "Calligram", open: true, show: mode("calligram"), controls: [
         { kind: "custom", build: () => el("p", { className: "note" }, ui.textInfo) },
-        choice("Shape from", "calligram.source", [["auto", "Auto"], ["alpha", "Transparency"], ["luma", "Dark areas"]]),
-        slider("Threshold", "calligram.threshold", 0, 1, 0.01),
+        choice("Shape from", "calligram.source", [["auto", "Auto detect"], ["alpha", "Transparency"], ["luma", "Dark areas"]]),
+        slider("Tolerance", "calligram.tolerance", 0, 0.8, 0.01, { show: (s) => s.calligram.source === "auto" }),
+        slider("Threshold", "calligram.threshold", 0, 1, 0.01, { show: (s) => s.calligram.source !== "auto" }),
         toggle("Invert shape", "calligram.invert"),
         slider("Grow / shrink", "calligram.grow", -6, 6, 1),
         toggle("Outline only", "calligram.outline"),
@@ -101,6 +102,7 @@ function sections(ui: Ui): Section[] {
         { kind: "custom", show: colorMode("gradient"), build: stopsEditor },
         slider("Saturation", "color.satBoost", 0, 3, 0.05, { show: colorMode("source") }),
         { kind: "color", label: "Background", path: "color.bg" },
+        slider("Hide faint", "color.hideFaint", 0, 64, 1, { zero: "off" }),
         { kind: "custom", build: () => quantize(ui) },
       ],
     },

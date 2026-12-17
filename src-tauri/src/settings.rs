@@ -169,6 +169,8 @@ pub struct Calligram {
     /// auto | alpha | luma
     pub source: String,
     pub threshold: f32,
+    /// How far from the backdrop's brightness counts as shape, for "auto".
+    pub tolerance: f32,
     pub invert: bool,
     /// Positive grows the shape, negative shrinks it (in cells).
     pub grow: i32,
@@ -186,6 +188,7 @@ impl Default for Calligram {
         Calligram {
             source: "auto".into(),
             threshold: 0.5,
+            tolerance: 0.12,
             invert: false,
             grow: 0,
             outline: false,
@@ -210,6 +213,8 @@ pub struct ColorSettings {
     pub sat_boost: f32,
     /// 0 = true colour, otherwise 16 or 256.
     pub quantize: u32,
+    /// Characters within this distance (0–255) of the background become spaces.
+    pub hide_faint: u8,
 }
 
 impl Default for ColorSettings {
@@ -221,6 +226,7 @@ impl Default for ColorSettings {
             stops: vec!["#440154".into(), "#21918c".into(), "#fde725".into()],
             sat_boost: 1.0,
             quantize: 0,
+            hide_faint: 16,
         }
     }
 }

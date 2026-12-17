@@ -15,11 +15,16 @@ pub fn render(t: &Toned, c: &Calligram, text: &str) -> Vec<Tile> {
 }
 
 fn mask(cols: usize, rows: usize, tiles: &[Tile], c: &Calligram) -> Vec<bool> {
-    let by_alpha = c.source == "alpha" || (c.source == "auto" && tiles.iter().any(|t| t.alpha < 0.99));
+    let transparent = tiles.iter().any(|t| t.alpha < 0.99);
+    // "auto" uses transparency if there is any, and otherwise compares with the backdrop.
+    let backdrop = (c.source == "auto" && !transparent).then(|| border_luma(cols, rows, tiles));
+    let by_alpha = c.source == "alpha" || (c.source == "auto" && transparent);
     let mut mask: Vec<bool> = tiles
         .iter()
         .map(|t| {
-            if by_alpha {
+            if let Some(backdrop) = backdrop {
+                ((t.luma - backdrop).abs() > c.tolerance) != c.invert
+            } else if by_alpha {
                 (t.alpha > c.threshold) != c.invert
             } else {
                 t.alpha >= 0.5 && (t.luma < c.threshold) != c.invert
@@ -37,6 +42,18 @@ fn mask(cols: usize, rows: usize, tiles: &[Tile], c: &Calligram) -> Vec<bool> {
         mask = mask.iter().zip(inner).map(|(&m, i)| m && !i).collect();
     }
     mask
+}
+
+/// Median brightness of the outermost cells: what the picture sits on.
+fn border_luma(cols: usize, rows: usize, tiles: &[Tile]) -> f32 {
+    let mut edge: Vec<f32> = tiles
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| i % cols == 0 || i % cols == cols - 1 || i / cols == 0 || i / cols == rows - 1)
+        .map(|(_, t)| t.luma)
+        .collect();
+    edge.sort_by(f32::total_cmp);
+    edge.get(edge.len() / 2).copied().unwrap_or(0.0)
 }
 
 /// One step of 4-neighbour dilation or erosion. Off-grid counts as outside.

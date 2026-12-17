@@ -195,3 +195,33 @@ fn webcam_frames_parse_and_reject_bad_sizes() {
     assert!(sources::parse_webcam(&body[..body.len() - 1]).is_err());
     assert!(sources::parse_webcam(&[1]).is_err());
 }
+
+#[test]
+fn calligram_detects_the_shape_on_light_and_dark_backdrops() {
+    let shape = |backdrop: u8, figure: u8| {
+        let img = RgbaImage::from_fn(200, 200, |x, y| {
+            grey(if (60..140).contains(&x) && (60..140).contains(&y) { figure } else { backdrop })
+        });
+        let mut e = engine_with(img);
+        e.set_text("word".into());
+        let out = chars(&mut e, &settings("calligram", 40));
+        out.concat().iter().map(|&c| c != ' ').collect::<Vec<bool>>()
+    };
+    let light_on_dark = shape(5, 220);
+    assert_eq!(light_on_dark, shape(250, 20));
+    assert!(light_on_dark[light_on_dark.len() / 2 + 20] && !light_on_dark[0]);
+}
+
+#[test]
+fn characters_that_match_the_background_are_blanked() {
+    let img = RgbaImage::from_fn(80, 40, |x, _| grey(if x < 40 { 4 } else { 200 }));
+    let mut s = settings("ramp", 20);
+    s.style.charset = "##".into();
+    s.color.mode = "source".into();
+    s.color.bg = "#000000".into();
+    let mut e = engine_with(img);
+    let row = chars(&mut e, &s)[0].clone();
+    assert_eq!((row[0], row[19]), (' ', '#'));
+    s.color.hide_faint = 0;
+    assert_eq!(chars(&mut e, &s)[0][0], '#');
+}

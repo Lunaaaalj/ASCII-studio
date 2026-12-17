@@ -15,10 +15,10 @@ export const defaults = {
     edgeThreshold: 0.25, edgeBlur: 0.8, edgesOnly: false, matchSet: "ascii", matchStructure: 0.7,
   },
   calligram: {
-    source: "auto", threshold: 0.5, invert: false, grow: 0, outline: false, outlineWidth: 2,
+    source: "auto", threshold: 0.5, tolerance: 0.12, invert: false, grow: 0, outline: false, outlineWidth: 2,
     keepWords: true, case: "asis", repeat: true, separator: " ",
   },
-  color: { mode: "theme", fg: "#4cf08a", bg: "#0a0f0a", stops: ["#440154", "#21918c", "#fde725"], satBoost: 1, quantize: 0 },
+  color: { mode: "theme", fg: "#4cf08a", bg: "#0a0f0a", stops: ["#440154", "#21918c", "#fde725"], satBoost: 1, quantize: 0, hideFaint: 16 },
 };
 
 export type Settings = typeof defaults;

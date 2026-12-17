@@ -72,7 +72,7 @@ Start from a built-in look, press **Randomize**, or save your own settings as a 
   </tr>
 </table>
 
-Also included: Neon, Typewriter and Full color.
+Also included: Neon, Typewriter, Full color and Graphite, a calligram whose letters grow bolder and fainter with the picture (it uses [Xanh Mono](https://fonts.google.com/specimen/Xanh+Mono) if you have it installed).
 
 ## Everything you can adjust
 

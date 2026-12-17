@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ASCII Art Studio</title>
+  </head>
+  <body>
+    <header id="toolbar">
+      <button id="open-image" class="primary">Open image / GIF</button>
+      <button id="open-text" title="Words used by the calligram style">Open text</button>
+      <button id="webcam">Webcam</button>
+      <span class="sep"></span>
+      <button id="undo" title="Undo (⌘Z)">Undo</button>
+      <button id="redo" title="Redo (⇧⌘Z)">Redo</button>
+      <button id="crop">Crop</button>
+      <label class="check"><input type="checkbox" id="compare" /> Compare</label>
+      <span class="spacer"></span>
+      <button id="copy">Copy text</button>
+      <select id="export-format" aria-label="Export format">
+        <option value="png">PNG</option>
+        <option value="txt">Plain text</option>
+        <option value="html">HTML</option>
+        <option value="ansi">ANSI</option>
+        <option value="gif">Animated GIF</option>
+      </select>
+      <select id="export-scale" aria-label="Image scale">
+        <option value="1">1×</option>
+        <option value="2" selected>2×</option>
+        <option value="4">4×</option>
+      </select>
+      <button id="export">Export…</button>
+    </header>
+    <main>
+      <aside id="sidebar"></aside>
+      <section id="workspace">
+        <div id="viewport">
+          <div id="stage">
+            <canvas id="art"></canvas>
+            <img id="original" alt="Source image" hidden />
+            <div id="split" hidden></div>
+          </div>
+          <div id="empty">Open or drop an image to begin.<br />Drop a .txt file to use it for calligrams.</div>
+        </div>
+        <div id="crop-editor" hidden></div>
+        <div id="playback" class="bar" hidden></div>
+        <div id="camera-bar" class="bar" hidden></div>
+        <footer class="bar">
+          <span id="status" role="status">Ready</span>
+          <span class="spacer"></span>
+          <span class="hint">⌘ + scroll to zoom · hold Space to see the source</span>
+          <button id="zoom-fit">Fit</button>
+          <span id="zoom-level">100%</span>
+        </footer>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

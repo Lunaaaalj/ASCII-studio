@@ -185,6 +185,12 @@ pub struct Calligram {
     pub case: String,
     pub repeat: bool,
     pub separator: String,
+    /// Let the text run on behind the gaps, as if the shape were a window onto a page.
+    pub continuous: bool,
+    /// How far weak parts of the shape fade into the background, 0..1.
+    pub fade: f32,
+    /// Outline added to the strongest letters, in ems. Weaker ones get less.
+    pub bold: f32,
 }
 
 impl Default for Calligram {
@@ -201,6 +207,9 @@ impl Default for Calligram {
             case: "asis".into(),
             repeat: true,
             separator: " ".into(),
+            continuous: false,
+            fade: 0.0,
+            bold: 0.0,
         }
     }
 }

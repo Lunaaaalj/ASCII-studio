@@ -30,7 +30,7 @@ export const defaults = {
   },
   calligram: {
     source: "auto", threshold: 0.5, tolerance: 0.12, invert: false, grow: 0, outline: false, outlineWidth: 2,
-    keepWords: true, case: "asis", repeat: true, separator: " ",
+    keepWords: true, case: "asis", repeat: true, separator: " ", continuous: false, fade: 0, bold: 0,
   },
   color: { mode: "theme", fg: "#4cf08a", bg: "#0a0f0a", stops: ["#440154", "#21918c", "#fde725"], satBoost: 1, quantize: 0, hideFaint: 16 },
   blend: {
@@ -46,6 +46,8 @@ export interface Grid {
   rows: number;
   chars: string;
   fg: string;
+  /** Outline per character in thousandths of an em, as base64 bytes. */
+  bold: string | null;
   cellBg: string | null;
   bg: [number, number, number];
 }

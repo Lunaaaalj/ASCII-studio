@@ -15,10 +15,10 @@ pub fn to_txt(grid: &Grid) -> String {
     out
 }
 
-/// Consecutive cells sharing colours, so output stays small.
-fn runs(row: &[Cell]) -> impl Iterator<Item = (Rgb, Option<Rgb>, String)> + '_ {
-    row.chunk_by(|a, b| a.fg == b.fg && a.bg == b.bg)
-        .map(|run| (run[0].fg, run[0].bg, run.iter().map(|c| c.ch).collect()))
+/// Consecutive cells sharing colours and weight, so output stays small.
+fn runs(row: &[Cell]) -> impl Iterator<Item = (Cell, String)> + '_ {
+    row.chunk_by(|a, b| a.fg == b.fg && a.bg == b.bg && a.bold == b.bold)
+        .map(|run| (run[0], run.iter().map(|c| c.ch).collect()))
 }
 
 fn hex([r, g, b]: Rgb) -> String {
@@ -34,9 +34,10 @@ pub fn to_html(grid: &Grid, layout: &Layout) -> String {
     let weight: u16 = layout.font_style.trim_end_matches('i').parse().unwrap_or(400);
     let slant = if layout.font_style.ends_with('i') { "italic" } else { "normal" };
     for y in 0..grid.rows {
-        for (fg, bg, text) in runs(grid.row(y)) {
+        for (Cell { fg, bg, bold, .. }, text) in runs(grid.row(y)) {
             let bg = bg.map(|c| format!(";background:{}", hex(c))).unwrap_or_default();
-            let _ = write!(body, "<span style=\"color:{}{bg}\">{}</span>", hex(fg), escape(&text));
+            let bold = if bold > 0 { format!(";-webkit-text-stroke:{}em", bold as f32 / 1000.0) } else { String::new() };
+            let _ = write!(body, "<span style=\"color:{}{bg}{bold}\">{}</span>", hex(fg), escape(&text));
         }
         body.push('\n');
     }
@@ -68,7 +69,7 @@ pub fn to_ansi(grid: &Grid, palette: u32) -> String {
     };
     let mut out = String::new();
     for y in 0..grid.rows {
-        for (fg, bg, text) in runs(grid.row(y)) {
+        for (Cell { fg, bg, .. }, text) in runs(grid.row(y)) {
             out.push_str(&code(fg, false));
             if let Some(bg) = bg {
                 out.push_str(&code(bg, true));

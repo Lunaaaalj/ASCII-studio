@@ -5,20 +5,46 @@ use crate::settings::Calligram;
 
 pub fn render(t: &Toned, c: &Calligram, text: &str) -> Vec<Tile> {
     let base = t.tiles(std::iter::repeat(' ').take(t.cols * t.rows));
-    let mask = mask(t.cols, t.rows, &base, c);
+    let backdrop = backdrop(t.cols, t.rows, &base, c);
+    let mask = mask(t.cols, t.rows, &base, c, backdrop);
     let words: Vec<Vec<char>> = text.split_whitespace().map(|w| w.chars().collect()).collect();
-    let chars = flow(&mask, t.cols, &words, c);
+    let chars = if c.continuous { behind(&mask, &words, c) } else { flow(&mask, t.cols, &words, c) };
     base.into_iter()
         .zip(chars)
-        .map(|(tile, ch)| Tile { ch: apply_case(ch, &c.case, tile.ink), ..tile })
+        .map(|(tile, ch)| {
+            let v = strength(&tile, c, backdrop);
+            Tile { ch: apply_case(ch, &c.case, tile.ink), fade: c.fade * (1.0 - opacity(v)), bold: outline(v, c.bold), ..tile }
+        })
         .collect()
 }
 
-fn mask(cols: usize, rows: usize, tiles: &[Tile], c: &Calligram) -> Vec<bool> {
-    let transparent = tiles.iter().any(|t| t.alpha < 0.99);
-    // "auto" uses transparency if there is any, and otherwise compares with the backdrop.
-    let backdrop = (c.source == "auto" && !transparent).then(|| border_luma(cols, rows, tiles));
-    let by_alpha = c.source == "alpha" || (c.source == "auto" && transparent);
+/// How strongly a cell belongs to the picture, 0..1. Where a backdrop was found, that is how
+/// far the cell stands out from it, so dark and light subjects both work on any background.
+fn strength(t: &Tile, c: &Calligram, backdrop: Option<f32>) -> f32 {
+    let Some(backdrop) = backdrop.filter(|_| !c.invert) else { return t.ink };
+    let room = backdrop.max(1.0 - backdrop) - c.tolerance;
+    (((t.luma - backdrop).abs() - c.tolerance) / room.max(0.05)).clamp(0.0, 1.0)
+}
+
+/// Slightly above linear near zero, so faint marks stay readable.
+fn opacity(v: f32) -> f32 {
+    (0.16 * (v * 8.0).min(1.0) + 0.95 * v).min(1.0)
+}
+
+/// Outline for a cell, in thousandths of an em. Few steps, so renderers can reuse glyphs.
+fn outline(v: f32, max: f32) -> u8 {
+    const STEPS: [f32; 8] = [0.0, 0.0, 0.13, 0.27, 0.4, 0.6, 0.8, 1.0];
+    (STEPS[((v * 8.0) as usize).min(7)] * max * 1000.0).round().clamp(0.0, 255.0) as u8
+}
+
+/// Brightness the shape is compared with. Only "auto" looks for one, and only in opaque pictures.
+fn backdrop(cols: usize, rows: usize, tiles: &[Tile], c: &Calligram) -> Option<f32> {
+    let opaque = tiles.iter().all(|t| t.alpha >= 0.99);
+    (c.source == "auto" && opaque).then(|| border_luma(cols, rows, tiles))
+}
+
+fn mask(cols: usize, rows: usize, tiles: &[Tile], c: &Calligram, backdrop: Option<f32>) -> Vec<bool> {
+    let by_alpha = c.source == "alpha" || c.source == "auto";
     let mut mask: Vec<bool> = tiles
         .iter()
         .map(|t| {
@@ -95,6 +121,14 @@ fn runs(mask: &[bool], cols: usize) -> Vec<(usize, usize)> {
         }
     }
     out
+}
+
+/// Every cell takes the next letter, seen or not, so the text continues across gaps.
+fn behind(mask: &[bool], words: &[Vec<char>], c: &Calligram) -> Vec<char> {
+    let sep = c.separator.chars().next().unwrap_or(' ');
+    let text: Vec<char> = words.iter().flat_map(|w| w.iter().copied().chain([sep])).collect();
+    let letter = |i: usize| if c.repeat && !text.is_empty() { text[i % text.len()] } else { text.get(i).copied().unwrap_or(' ') };
+    mask.iter().enumerate().map(|(i, &inside)| if inside { letter(i) } else { ' ' }).collect()
 }
 
 fn flow(mask: &[bool], cols: usize, words: &[Vec<char>], c: &Calligram) -> Vec<char> {

@@ -106,6 +106,8 @@ export class Preview {
 
     const chars = [...grid.chars];
     const fg = bytes(grid.fg);
+    const bold = grid.bold ? bytes(grid.bold) : null;
+    g.lineJoin = "round";
     const bg = grid.cellBg ? bytes(grid.cellBg) : null;
     for (let i = 0; i < chars.length; i++) {
       const x = (i % grid.cols) * cw;
@@ -117,7 +119,12 @@ export class Preview {
       const c = chars[i];
       if (c === " ") continue;
       g.fillStyle = css(fg[i * 3], fg[i * 3 + 1], fg[i * 3 + 2]);
-      if (!this.shape(g, c.codePointAt(0)!, x, y, cw, ch)) g.fillText(c, x + cw / 2, y + baseline);
+      if (this.shape(g, c.codePointAt(0)!, x, y, cw, ch)) continue;
+      g.fillText(c, x + cw / 2, y + baseline);
+      if (!bold?.[i]) continue;
+      g.strokeStyle = g.fillStyle;
+      g.lineWidth = (bold[i] / 1000) * fontSize;
+      g.strokeText(c, x + cw / 2, y + baseline);
     }
   }
 

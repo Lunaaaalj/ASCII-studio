@@ -67,7 +67,10 @@ function sections(ui: Ui): Section[] {
         slider("Grow / shrink", "calligram.grow", -6, 6, 1),
         toggle("Outline only", "calligram.outline"),
         slider("Outline width", "calligram.outlineWidth", 1, 8, 1, { show: (s) => s.calligram.outline }),
-        toggle("Keep words", "calligram.keepWords"),
+        toggle("Text behind gaps", "calligram.continuous"),
+        toggle("Keep words", "calligram.keepWords", (s) => !s.calligram.continuous),
+        slider("Fade by tone", "calligram.fade", 0, 1, 0.05, { zero: "off" }),
+        slider("Bold by tone", "calligram.bold", 0, 0.15, 0.005, { zero: "off" }),
         choice("Case", "calligram.case", [["asis", "As written"], ["upper", "UPPER"], ["lower", "lower"], ["density", "By darkness"]]),
         toggle("Repeat text", "calligram.repeat"),
         { kind: "text", label: "Separator", path: "calligram.separator", maxLength: 1 },
@@ -194,7 +197,7 @@ function quantize(ui: Ui) {
 function looks(ui: Ui) {
   const { store } = ui;
   const use = (next: Settings) => { store.replace(next); ui.rebuild(); };
-  const builtIn = Object.entries(LOOKS).map(([name, look]) => el("button", { onclick: () => use(applyLook(store.settings, look)) }, name));
+  const builtIn = Object.entries(LOOKS).map(([name, look]) => el("button", { onclick: () => use(applyLook(store.settings, look, ui.fonts)) }, name));
   const saved = userPresets();
   const name = el("input", { type: "text", placeholder: "Preset name", ariaLabel: "Preset name" });
   const list = select([["", "My presets…"], ...Object.keys(saved).map((k) => [k, k] as [string, string])], "", (k) => {
@@ -207,7 +210,7 @@ function looks(ui: Ui) {
   return el("div", { className: "section" },
     el("div", { className: "buttons" }, ...builtIn),
     el("div", { className: "buttons" },
-      el("button", { onclick: () => use(applyLook(store.settings, randomLook())) }, "Randomize"),
+      el("button", { onclick: () => use(applyLook(store.settings, randomLook(), ui.fonts)) }, "Randomize"),
       el("button", { onclick: () => use(clone(defaults)) }, "Reset all")),
     el("div", { className: "buttons" }, list, name,
       el("button", { onclick: () => { const n = name.value.trim(); if (n) { saveUserPreset(n, store.settings); ui.rebuild(); } } }, "Save"),
@@ -256,7 +259,7 @@ export function buildSidebar(root: HTMLElement, ui: Ui): () => void {
       sync = () => {
         const v = value();
         if (field.value !== String(v)) field.value = String(v);
-        if (c.kind === "slider") output.textContent = v === 0 && c.zero ? c.zero : String(Math.round(v * 100) / 100);
+        if (c.kind === "slider") output.textContent = v === 0 && c.zero ? c.zero : String(Math.round(v * 1000) / 1000);
       };
     }
     input.id = `c-${c.path}`;

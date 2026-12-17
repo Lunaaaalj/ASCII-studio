@@ -213,6 +213,47 @@ fn calligram_detects_the_shape_on_light_and_dark_backdrops() {
 }
 
 #[test]
+fn calligram_text_continues_behind_gaps() {
+    // Two bars with a gap between them.
+    let img = RgbaImage::from_fn(200, 100, |x, _| grey(if x % 100 >= 25 && x % 100 < 75 { 0 } else { 255 }));
+    let mut e = engine_with(img);
+    e.set_text("abcdefghij klmnopqrs".into());
+    let mut s = settings("calligram", 40);
+    s.calligram.continuous = true;
+    s.calligram.separator = "-".into();
+    let text: Vec<char> = "abcdefghij-klmnopqrs-".chars().collect();
+    let out = chars(&mut e, &s).concat();
+    assert!(out.contains(&' ') && out.iter().any(|&c| c != ' '));
+    for (i, &c) in out.iter().enumerate() {
+        assert!(c == ' ' || c == text[i % text.len()], "cell {i}: {c}");
+    }
+}
+
+#[test]
+fn calligram_tone_sets_fade_and_weight_on_any_backdrop() {
+    // A strong bar and a weak one, on paper and on black.
+    for (backdrop, weak, strong) in [(255, 170, 0), (0, 85, 255)] {
+        let img = RgbaImage::from_fn(200, 100, |x, _| {
+            grey(if (50..90).contains(&x) { weak } else if (110..150).contains(&x) { strong } else { backdrop })
+        });
+        let mut e = engine_with(img);
+        e.set_text("word".into());
+        let mut s = settings("calligram", 40);
+        s.calligram.continuous = true;
+        (s.color.fg, s.color.bg) = ("#ffffff".into(), "#000000".into());
+        let plain = e.render(&s, 0).unwrap();
+        assert!(!plain.has_bold() && plain.row(5)[14].fg == [255; 3], "off by default");
+        (s.calligram.fade, s.calligram.bold) = (1.0, 0.075);
+        let grid = e.render(&s, 0).unwrap();
+        let (weak, strong) = (grid.row(5)[14], grid.row(5)[26]);
+        assert!(weak.fg[0] > 30 && weak.fg[0] < 150, "{weak:?}");
+        assert_eq!((strong.fg, strong.bold), ([255; 3], 75));
+        assert!(weak.bold < strong.bold);
+        assert!(export::to_html(&grid, &s.layout).contains("-webkit-text-stroke:0.075em"));
+    }
+}
+
+#[test]
 fn characters_that_match_the_background_are_blanked() {
     let img = RgbaImage::from_fn(80, 40, |x, _| grey(if x < 40 { 4 } else { 200 }));
     let mut s = settings("ramp", 20);

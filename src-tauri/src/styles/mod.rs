@@ -71,6 +71,10 @@ pub struct Tile {
     pub luma: f32,
     pub alpha: f32,
     pub rgb: [f32; 3],
+    /// How far the colour fades into the background, 0..1.
+    pub fade: f32,
+    /// Outline that thickens the character, in thousandths of an em.
+    pub bold: u8,
     /// Set by half blocks: the colour information of the lower half.
     pub lower: Option<Box<Tile>>,
 }

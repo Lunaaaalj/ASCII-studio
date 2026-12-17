@@ -10,6 +10,8 @@ pub struct Cell {
     pub ch: char,
     pub fg: Rgb,
     pub bg: Option<Rgb>,
+    /// Outline that thickens the character, in thousandths of an em.
+    pub bold: u8,
 }
 
 #[derive(Debug, Clone)]
@@ -28,6 +30,7 @@ pub struct GridDto {
     rows: usize,
     chars: String,
     fg: String,
+    bold: Option<String>,
     cell_bg: Option<String>,
     bg: Rgb,
 }
@@ -35,6 +38,10 @@ pub struct GridDto {
 impl Grid {
     pub fn row(&self, y: usize) -> &[Cell] {
         &self.cells[y * self.cols..(y + 1) * self.cols]
+    }
+
+    pub fn has_bold(&self) -> bool {
+        self.cells.iter().any(|c| c.bold > 0)
     }
 
     pub fn to_dto(&self) -> GridDto {
@@ -48,6 +55,7 @@ impl Grid {
             rows: self.rows,
             chars: self.cells.iter().map(|c| c.ch).collect(),
             fg: STANDARD.encode(fg),
+            bold: self.has_bold().then(|| STANDARD.encode(self.cells.iter().map(|c| c.bold).collect::<Vec<u8>>())),
             cell_bg,
             bg: self.bg,
         }

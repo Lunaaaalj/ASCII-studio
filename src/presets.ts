@@ -1,6 +1,9 @@
 import { clone, defaults, merge, type Settings } from "./settings";
 
-type Look = { style?: Partial<Settings["style"]>; tone?: Partial<Settings["tone"]>; color?: Partial<Settings["color"]> };
+type Look = {
+  style?: Partial<Settings["style"]>; tone?: Partial<Settings["tone"]>; color?: Partial<Settings["color"]>;
+  calligram?: Partial<Settings["calligram"]>; layout?: Partial<Settings["layout"]>;
+};
 
 export const RAMPS: Record<string, string> = {
   Standard: " .:-=+*#%@",
@@ -18,6 +21,7 @@ export const THEMES: Record<string, { fg: string; bg: string }> = {
   "White on black": { fg: "#f2f2f2", bg: "#000000" },
   "Solarized": { fg: "#93a1a1", bg: "#002b36" },
   "Blueprint": { fg: "#dbe9ff", bg: "#123a73" },
+  "Graphite": { fg: "#dedede", bg: "#0f0f0f" },
 };
 
 export const GRADIENTS: Record<string, string[]> = {
@@ -35,12 +39,27 @@ export const LOOKS: Record<string, Look> = {
   Blueprint: { style: { mode: "edges", edgesOnly: true }, color: { mode: "theme", ...THEMES.Blueprint } },
   Typewriter: { style: { mode: "match", matchSet: "ascii" }, color: { mode: "theme", ...THEMES.Paper } },
   "Full color": { style: { mode: "halfblock" }, color: { mode: "source", bg: "#000000", satBoost: 1.2 } },
+  // The pictures on the blog: a page of text where tone is how bold and how faint each letter is.
+  Graphite: {
+    style: { mode: "calligram" },
+    calligram: { keepWords: false, separator: "·", continuous: true, fade: 1, bold: 0.075, tolerance: 0.1 },
+    tone: { autoLevel: true, contrast: 1.5 },
+    color: { mode: "theme", ...THEMES.Graphite },
+    layout: { fontFamily: "Xanh Mono", fontStyle: "400", letterSpacing: 1, lineHeight: 1.1 },
+  },
 };
 
-/** A look replaces style, tone and colour. Geometry, filters and layout are left alone. */
-export function applyLook(s: Settings, look: Look): Settings {
+/**
+ * A look replaces style, tone and colour. Geometry and filters are left alone, and so are the
+ * calligram and layout settings unless the look names them. A font that is not installed is skipped.
+ */
+export function applyLook(s: Settings, look: Look, fonts: string[]): Settings {
+  const layout = merge(s.layout, { ...s.layout, ...look.layout });
+  if (!fonts.includes(layout.fontFamily)) Object.assign(layout, { fontFamily: s.layout.fontFamily, fontStyle: s.layout.fontStyle });
   return {
     ...clone(s),
+    layout,
+    calligram: look.calligram ? merge(defaults.calligram, look.calligram) : clone(s.calligram),
     style: merge(clone(defaults.style), { ...defaults.style, ...look.style }),
     tone: merge(clone(defaults.tone), { ...defaults.tone, ...look.tone }),
     color: merge(clone(defaults.color), { ...defaults.color, ...look.color }),

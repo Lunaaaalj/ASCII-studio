@@ -31,6 +31,34 @@ pub fn glyph_mask(font: &Font, ch: char, w: usize, h: usize, px: f32) -> Vec<f32
     mask
 }
 
+/// The same mask with an outline of `stroke` pixels around the character, drawn large and averaged
+/// down because most outlines are thinner than a pixel.
+fn bold_mask(font: &Font, ch: char, w: usize, h: usize, px: f32, stroke: f32) -> Vec<f32> {
+    const K: usize = 4;
+    let (bw, bh) = (w * K, h * K);
+    let big = glyph_mask(font, ch, bw, bh, px * K as f32);
+    let radius = stroke / 2.0 * K as f32;
+    let reach = radius.ceil() as i64;
+    // Coverage falls off over the last pixel, which keeps thin outlines distinct.
+    let disc: Vec<(i64, i64, f32)> = (-reach..=reach)
+        .flat_map(|y| (-reach..=reach).map(move |x| (x, y)))
+        .map(|(x, y)| (x, y, (radius + 1.0 - ((x * x + y * y) as f32).sqrt()).clamp(0.0, 1.0)))
+        .filter(|d| d.2 > 0.0)
+        .collect();
+    let mut mask = vec![0.0; w * h];
+    for y in 0..bh {
+        for x in 0..bw {
+            let v = disc.iter().fold(0f32, |best, &(dx, dy, k)| {
+                let (sx, sy) = (x as i64 + dx, y as i64 + dy);
+                let inside = sx >= 0 && sy >= 0 && (sx as usize) < bw && (sy as usize) < bh;
+                if inside { best.max(big[sy as usize * bw + sx as usize] * k) } else { best }
+            });
+            mask[y / K * w + x / K] += v / (K * K) as f32;
+        }
+    }
+    mask
+}
+
 /// Block and Braille characters are drawn as shapes, so they tile exactly in any font.
 /// `src/ui/preview.ts` draws the same shapes.
 fn geometric_mask(ch: char, w: usize, h: usize) -> Option<Vec<f32>> {
@@ -82,11 +110,19 @@ pub fn render(grid: &Grid, font: &Font, layout: &Layout, scale: f32) -> Result<R
     }
     let [r, g, b] = grid.bg;
     let mut img = RgbaImage::from_pixel(width as u32, height as u32, Rgba([r, g, b, 255]));
-    let mut masks: HashMap<char, Vec<f32>> = HashMap::new();
+    let mut masks: HashMap<(char, u8), Vec<f32>> = HashMap::new();
+    // Then every letter is drawn the same way, so thin and bold ones share a baseline.
+    let bold = grid.has_bold();
     for (i, cell) in grid.cells.iter().enumerate() {
         let (x0, y0) = ((i % grid.cols) * cw, (i / grid.cols) * ch);
         let bg = cell.bg.unwrap_or(grid.bg);
-        let mask = masks.entry(cell.ch).or_insert_with(|| glyph_mask(font, cell.ch, cw, ch, px));
+        let mask = masks.entry((cell.ch, cell.bold)).or_insert_with(|| {
+            if bold {
+                bold_mask(font, cell.ch, cw, ch, px, cell.bold as f32 / 1000.0 * px)
+            } else {
+                glyph_mask(font, cell.ch, cw, ch, px)
+            }
+        });
         for y in 0..ch {
             for x in 0..cw {
                 let a = mask[y * cw + x];

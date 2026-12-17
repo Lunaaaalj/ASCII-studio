@@ -252,3 +252,55 @@ fn bundled_font_offers_weights_and_italics() {
     };
     assert!(ink("700") > ink("400") && ink("400") > ink("100"));
 }
+
+#[test]
+fn blend_alternates_photo_and_art_in_every_pattern() {
+    let mut s = settings("ramp", 40);
+    for pattern in ["lines", "waves", "circles", "spiral", "rays"] {
+        s.blend.pattern = pattern.into();
+        let photo = RgbaImage::from_pixel(10, 10, grey(200));
+        let share = |b: &crate::settings::Blend| {
+            let layer = crate::blend::overlay(&photo, 300, 300, [0; 3], [255; 3], b);
+            layer.pixels().map(|p| p.0[3] as f32 / 255.0).sum::<f32>() / 90_000.0
+        };
+        assert!((share(&s.blend) - 0.5).abs() < 0.08, "{pattern}: {}", share(&s.blend));
+        let mut none = s.blend.clone();
+        none.ratio = 0.0;
+        assert_eq!(share(&none), 0.0);
+    }
+
+    // The exported PNG holds both untouched photo pixels and untouched background.
+    let mut e = engine_with(RgbaImage::from_pixel(100, 100, Rgba([200, 10, 10, 255])));
+    s.style.charset = " ".into();
+    s.blend.pattern = "lines".into();
+    let path = std::env::temp_dir().join(format!("ascii-studio-blend-{}.png", std::process::id()));
+    e.export("png", &path, &s, 0, 1.0, 0.0).unwrap();
+    let out = image::open(&path).unwrap().to_rgba8();
+    std::fs::remove_file(path).unwrap();
+    assert!(out.pixels().any(|p| p.0 == [200, 10, 10, 255]));
+    assert!(out.pixels().any(|p| p.0 == [10, 15, 10, 255]));
+    assert!(e.blend_overlay(&s, 0).unwrap().starts_with("data:image/png"));
+}
+
+/// Writes sample pictures for looking at: `BLEND_SAMPLES=dir cargo test blend_samples`.
+#[test]
+fn blend_samples() {
+    let Ok(dir) = std::env::var("BLEND_SAMPLES") else { return };
+    let img = RgbaImage::from_fn(400, 400, |x, y| {
+        let (dx, dy) = (x as f32 - 200.0, y as f32 - 200.0);
+        if dx.hypot(dy) > 160.0 {
+            return grey(0);
+        }
+        let l = (1.0 - (dx + 60.0).hypot(dy + 60.0) / 300.0).max(0.0);
+        Rgba([(255.0 * l) as u8, (170.0 * l) as u8 + 40, (90.0 * l) as u8 + 60, 255])
+    });
+    let mut e = engine_with(img);
+    let mut s = settings("ramp", 80);
+    s.color.bg = "#000000".into();
+    for pattern in ["waves", "circles", "spiral", "rays"] {
+        s.blend.pattern = pattern.into();
+        s.blend.arms = if pattern == "rays" { 12 } else { 2 };
+        s.blend.line_width = 4.0;
+        e.export("png", &std::path::Path::new(&dir).join(format!("{pattern}.png")), &s, 0, 1.0, 0.0).unwrap();
+    }
+}

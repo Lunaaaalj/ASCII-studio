@@ -65,10 +65,17 @@ fn geometric_mask(ch: char, w: usize, h: usize) -> Option<Vec<f32>> {
     }
 }
 
+/// Whole-pixel size of one character cell.
+pub fn cell_size(font: &Font, layout: &Layout, scale: f32) -> (usize, usize) {
+    let px = layout.font_size * scale;
+    let w = (crate::fonts::advance(font) * px + layout.letter_spacing * scale).round() as usize;
+    let h = (px * layout.line_height).round() as usize;
+    (w.max(1), h.max(1))
+}
+
 pub fn render(grid: &Grid, font: &Font, layout: &Layout, scale: f32) -> Result<RgbaImage, String> {
     let px = layout.font_size * scale;
-    let cw = ((crate::fonts::advance(font) * px + layout.letter_spacing * scale).round() as usize).max(1);
-    let ch = ((px * layout.line_height).round() as usize).max(1);
+    let (cw, ch) = cell_size(font, layout, scale);
     let (width, height) = (cw * grid.cols, ch * grid.rows);
     if width * height > 120_000_000 {
         return Err(format!("{width}×{height} is too large. Lower the scale, font size or columns."));

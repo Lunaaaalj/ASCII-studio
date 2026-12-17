@@ -6,6 +6,8 @@ export class Compare {
   private handle = $("#split");
   private position = 0.5;
   enabled = false;
+  /** The image is a ready-made layer of photo bands, shown whole. */
+  blending = false;
   private peeking = false;
 
   constructor(private onChange: () => void) {
@@ -27,8 +29,10 @@ export class Compare {
     addEventListener("blur", () => this.peek(false));
   }
 
-  get active() {
-    return this.enabled || this.peeking;
+  /** What the overlay image should hold right now. */
+  get wants(): "source" | "blend" | null {
+    if (this.enabled || this.peeking) return "source";
+    return this.blending ? "blend" : null;
   }
 
   private peek(on: boolean) {
@@ -37,19 +41,27 @@ export class Compare {
     this.apply();
   }
 
+  private background = "#000";
+
   /** Transparent parts of the source must hide the art behind them. */
   setBackground(rgb: number[]) {
-    this.image.style.background = `rgb(${rgb.join(",")})`;
+    this.background = `rgb(${rgb.join(",")})`;
   }
 
-  setSource(url: string) {
+  /** Set once the matching image has arrived, so a stale one is never shown clipped. */
+  private kind: "source" | "blend" = "source";
+
+  setSource(url: string, kind: "source" | "blend") {
+    this.kind = kind;
     this.image.src = url;
   }
 
   apply() {
-    this.image.hidden = !this.active || !this.image.src;
+    this.image.hidden = !this.wants || !this.image.src;
+    // The blend layer is see-through between its bands; the plain source is not.
+    this.image.style.background = this.kind === "blend" ? "none" : this.background;
     this.handle.hidden = !this.enabled || this.peeking;
     this.handle.style.left = `${this.position * 100}%`;
-    this.image.style.clipPath = this.peeking ? "none" : `inset(0 ${(1 - this.position) * 100}% 0 0)`;
+    this.image.style.clipPath = this.peeking || !this.enabled ? "none" : `inset(0 ${(1 - this.position) * 100}% 0 0)`;
   }
 }

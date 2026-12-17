@@ -1,6 +1,8 @@
 //! Application state and the operations behind each command. Free of Tauri types, so it is testable.
 
 use crate::{
+    blend,
+    color::parse_hex,
     export,
     fonts::Fonts,
     grid::Grid,
@@ -13,6 +15,12 @@ use base64::{engine::general_purpose::STANDARD, Engine as _};
 use image::{codecs::gif::{GifEncoder, Repeat}, imageops, Delay, DynamicImage, ImageFormat, RgbaImage};
 use serde::Serialize;
 use std::{fs::File, io::{BufWriter, Cursor}, path::Path, sync::Arc};
+
+fn data_url(img: &DynamicImage) -> Result<String, String> {
+    let mut png = Cursor::new(Vec::new());
+    img.write_to(&mut png, ImageFormat::Png).map_err(|e| e.to_string())?;
+    Ok(format!("data:image/png;base64,{}", STANDARD.encode(png.into_inner())))
+}
 
 /// Accepts any plain-text file whatever its extension, and refuses binary data.
 fn decode_text(bytes: &[u8]) -> Result<String, String> {
@@ -124,9 +132,34 @@ impl Engine {
         if img.width().max(img.height()) > 1200 {
             img = img.resize(1200, 1200, imageops::FilterType::Triangle);
         }
-        let mut png = Cursor::new(Vec::new());
-        img.write_to(&mut png, ImageFormat::Png).map_err(|e| e.to_string())?;
-        Ok(format!("data:image/png;base64,{}", STANDARD.encode(png.into_inner())))
+        data_url(&img)
+    }
+
+    fn blend_layer(&self, s: &Settings, index: usize, width: u32, height: u32) -> Result<RgbaImage, String> {
+        let photo = preprocess::geometry::apply(&self.source(index)?.image, &s.geometry);
+        Ok(blend::overlay(&photo, width, height, parse_hex(&s.color.bg), parse_hex(&s.blend.line_color), &s.blend))
+    }
+
+    /// The art as an image, with the photo bands on top when blending is on.
+    fn picture(&mut self, grid: &Grid, s: &Settings, index: usize, scale: f32) -> Result<RgbaImage, String> {
+        let font = self.fonts.load(&s.layout.font_family, &s.layout.font_style);
+        let mut image = raster::render(grid, &font, &s.layout, scale)?;
+        if s.blend.pattern != "off" {
+            let layer = self.blend_layer(s, index, image.width(), image.height())?;
+            blend::composite(&mut image, &layer);
+        }
+        Ok(image)
+    }
+
+    /// PNG data URL of just the photo bands, shaped like the art, for the live preview.
+    pub fn blend_overlay(&mut self, s: &Settings, index: usize) -> Result<String, String> {
+        let grid = self.render(s, index)?;
+        let font = self.fonts.load(&s.layout.font_family, &s.layout.font_style);
+        let (cw, ch) = raster::cell_size(&font, &s.layout, 1.0);
+        let (w, h) = ((cw * grid.cols) as f32, (ch * grid.rows) as f32);
+        let k = 1400.0 / w.max(h);
+        let layer = self.blend_layer(s, index, (w * k).round().max(1.0) as u32, (h * k).round().max(1.0) as u32)?;
+        data_url(&DynamicImage::ImageRgba8(layer))
     }
 
     pub fn sort_charset(&mut self, chars: &str, family: &str, style: &str) -> String {
@@ -145,7 +178,6 @@ impl Engine {
 
     /// `fps` 0 keeps the GIF's own frame delays.
     pub fn export(&mut self, format: &str, path: &Path, s: &Settings, index: usize, scale: f32, fps: f32) -> Result<(), String> {
-        let font = self.fonts.load(&s.layout.font_family, &s.layout.font_style);
         let scale = scale.clamp(0.25, 4.0);
         let io = |e: std::io::Error| e.to_string();
         if format == "gif" {
@@ -155,7 +187,7 @@ impl Engine {
             encoder.set_repeat(Repeat::Infinite).map_err(|e| e.to_string())?;
             for (i, grid) in grids.iter().enumerate() {
                 let ms = if fps > 0.0 { (1000.0 / fps) as u32 } else { self.delays_ms.get(i).copied().unwrap_or(100).max(20) };
-                let image = raster::render(grid, &font, &s.layout, scale)?;
+                let image = self.picture(grid, s, i, scale)?;
                 encoder
                     .encode_frame(image::Frame::from_parts(image, 0, 0, Delay::from_numer_denom_ms(ms, 1)))
                     .map_err(|e| e.to_string())?;
@@ -167,7 +199,8 @@ impl Engine {
             "txt" => std::fs::write(path, export::to_txt(&grid)).map_err(io),
             "html" => std::fs::write(path, export::to_html(&grid, &s.layout)).map_err(io),
             "ansi" => std::fs::write(path, export::to_ansi(&grid, s.color.quantize)).map_err(io),
-            "png" => raster::render(&grid, &font, &s.layout, scale)?
+            "png" => self
+                .picture(&grid, s, index, scale)?
                 .save_with_format(path, ImageFormat::Png)
                 .map_err(|e| e.to_string()),
             other => Err(format!("Unknown export format {other}")),

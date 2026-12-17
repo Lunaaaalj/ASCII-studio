@@ -71,13 +71,22 @@ async function render() {
   busy = false;
 }
 
-/** The comparison image only needs refetching when the source or geometry changes. */
+/** Refetches the overlay (source or photo bands) only when what it shows has changed. */
 async function refreshSource() {
-  if (!compare.active || !hasImage) return;
-  const key = JSON.stringify([store.settings.geometry, playback.frame, webcam.running ? performance.now() : 0]);
-  if (key === sourceKey) return;
+  compare.blending = store.settings.blend.pattern !== "off";
+  const kind = compare.wants;
+  if (!kind || !hasImage) return compare.apply();
+  const inputs = kind === "blend" ? store.settings : store.settings.geometry;
+  const key = JSON.stringify([kind, inputs, playback.frame, webcam.running ? performance.now() : 0]);
+  if (key === sourceKey) return compare.apply();
   sourceKey = key;
-  compare.setSource(await invoke<string>("source_preview", { settings: store.settings, cropped: true, frame: playback.frame }));
+  const args = { settings: store.settings, frame: playback.frame };
+  const url = kind === "blend"
+    ? await invoke<string>("blend_overlay", args)
+    : await invoke<string>("source_preview", { ...args, cropped: true });
+  // A newer request may have been made while this one was loading.
+  if (key !== sourceKey) return;
+  compare.setSource(url, kind);
   compare.apply();
 }
 

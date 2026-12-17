@@ -13,6 +13,7 @@ pub struct Settings {
     pub style: StyleSettings,
     pub calligram: Calligram,
     pub color: ColorSettings,
+    pub blend: Blend,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
@@ -230,6 +231,52 @@ impl Default for ColorSettings {
             sat_boost: 1.0,
             quantize: 0,
             hide_faint: 16,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Blend {
+    /// off | lines | waves | circles | spiral | rays
+    pub pattern: String,
+    /// Band pair width as a fraction of the shorter side.
+    pub size: f32,
+    /// Share of each pair that shows the photo.
+    pub ratio: f32,
+    pub angle: f32,
+    pub phase: f32,
+    /// Wave height, in band widths.
+    pub amplitude: f32,
+    pub wavelength: f32,
+    /// Arms of a spiral, or number of rays.
+    pub arms: u32,
+    pub center_x: f32,
+    pub center_y: f32,
+    pub softness: f32,
+    /// Dividing line, in thousandths of the shorter side.
+    pub line_width: f32,
+    pub line_color: String,
+    pub swap: bool,
+}
+
+impl Default for Blend {
+    fn default() -> Self {
+        Blend {
+            pattern: "off".into(),
+            size: 0.14,
+            ratio: 0.5,
+            angle: 45.0,
+            phase: 0.0,
+            amplitude: 0.6,
+            wavelength: 0.5,
+            arms: 2,
+            center_x: 0.5,
+            center_y: 0.5,
+            softness: 0.0,
+            line_width: 0.0,
+            line_color: "#ffffff".into(),
+            swap: false,
         }
     }
 }

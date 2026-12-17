@@ -1,3 +1,4 @@
+pub mod blend;
 pub mod color;
 pub mod dither;
 pub mod engine;
@@ -67,6 +68,11 @@ fn source_preview(state: Shared, settings: Settings, cropped: bool, frame: usize
 }
 
 #[tauri::command(async)]
+fn blend_overlay(state: Shared, settings: Settings, frame: usize) -> Result<String, String> {
+    lock(&state).blend_overlay(&settings, frame)
+}
+
+#[tauri::command(async)]
 fn list_fonts(state: Shared) -> Vec<String> {
     lock(&state).fonts.list()
 }
@@ -107,7 +113,7 @@ pub fn run() {
         .manage(Mutex::new(Engine::default()))
         .invoke_handler(tauri::generate_handler![
             open_image, load_text, set_text, render, render_all, webcam_frame, source_preview, list_fonts,
-            font_styles, font_bytes, sort_charset, export
+            font_styles, font_bytes, blend_overlay, sort_charset, export
         ])
         .run(tauri::generate_context!())
         .expect("error while running the application");

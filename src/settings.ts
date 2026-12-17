@@ -19,6 +19,10 @@ export const defaults = {
     keepWords: true, case: "asis", repeat: true, separator: " ",
   },
   color: { mode: "theme", fg: "#4cf08a", bg: "#0a0f0a", stops: ["#440154", "#21918c", "#fde725"], satBoost: 1, quantize: 0, hideFaint: 16 },
+  blend: {
+    pattern: "off", size: 0.14, ratio: 0.5, angle: 45, phase: 0, amplitude: 0.6, wavelength: 0.5, arms: 2,
+    centerX: 0.5, centerY: 0.5, softness: 0, lineWidth: 0, lineColor: "#ffffff", swap: false,
+  },
 };
 
 export type Settings = typeof defaults;

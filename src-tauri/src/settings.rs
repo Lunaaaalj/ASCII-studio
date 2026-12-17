@@ -238,7 +238,7 @@ impl Default for ColorSettings {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Blend {
-    /// off | lines | waves | circles | spiral | rays
+    /// off | lines | waves | circles | spiral | rays | custom
     pub pattern: String,
     /// Band pair width as a fraction of the shorter side.
     pub size: f32,
@@ -258,6 +258,8 @@ pub struct Blend {
     pub line_width: f32,
     pub line_color: String,
     pub swap: bool,
+    /// The user's own pattern, used by "custom".
+    pub shapes: Vec<Shape>,
 }
 
 impl Default for Blend {
@@ -277,6 +279,43 @@ impl Default for Blend {
             line_width: 0.0,
             line_color: "#ffffff".into(),
             swap: false,
+            shapes: Vec::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Shape {
+    /// brush | divider | area
+    pub kind: String,
+    pub points: Vec<[f32; 2]>,
+    pub smooth: bool,
+    /// Brush thickness, in thousandths of the shorter side.
+    pub width: f32,
+    pub copies: u32,
+    /// Distance between copies, as a fraction of the shorter side.
+    pub spacing: f32,
+    pub direction: f32,
+    /// Degrees each copy turns relative to the one before.
+    pub rotate: f32,
+    pub mirror_x: bool,
+    pub mirror_y: bool,
+}
+
+impl Default for Shape {
+    fn default() -> Self {
+        Shape {
+            kind: "brush".into(),
+            points: Vec::new(),
+            smooth: true,
+            width: 40.0,
+            copies: 1,
+            spacing: 0.15,
+            direction: 0.0,
+            rotate: 0.0,
+            mirror_x: false,
+            mirror_y: false,
         }
     }
 }

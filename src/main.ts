@@ -9,6 +9,7 @@ import { Compare } from "./ui/compare";
 import { buildSidebar, type Ui } from "./ui/controls";
 import { openCrop } from "./ui/crop";
 import { $ } from "./ui/dom";
+import { PatternEditor } from "./ui/pattern";
 import { Preview } from "./ui/preview";
 import "./styles.css";
 
@@ -113,7 +114,16 @@ const webcam: Webcam = new Webcam($("#camera-bar"), {
   error: (message) => status(message, true),
 });
 
-const ui: Ui = { store, fonts: [store.settings.layout.fontFamily], fontStyles: [["400", "Regular"]], textInfo: "", rebuild: () => (syncSidebar = buildSidebar($("#sidebar"), ui)) };
+const ui: Ui = { store, fonts: [store.settings.layout.fontFamily], fontStyles: [["400", "Regular"]], textInfo: "", patternPanel: () => patterns.panel(), rebuild: () => (syncSidebar = buildSidebar($("#sidebar"), ui)) };
+const patterns: PatternEditor = new PatternEditor(store, $("#stage"), () => {
+  // The split view would cover what is being drawn.
+  if (patterns.editing) {
+    compare.enabled = false;
+    $<HTMLInputElement>("#compare").checked = false;
+    void attempt(refreshSource);
+  }
+  ui.rebuild();
+});
 let syncSidebar = buildSidebar($("#sidebar"), ui);
 
 let styledFamily = "";
@@ -129,6 +139,7 @@ async function refreshFontStyles() {
 let lastSettings = JSON.stringify(store.settings);
 store.subscribe(() => {
   syncSidebar();
+  patterns.sync(store.settings);
   $<HTMLButtonElement>("#undo").disabled = !store.canUndo;
   $<HTMLButtonElement>("#redo").disabled = !store.canRedo;
   const now = JSON.stringify(store.settings);
@@ -143,6 +154,7 @@ store.subscribe(() => {
 function history(step: "undo" | "redo") {
   store[step]();
   ui.rebuild();
+  patterns.sync(store.settings);
 }
 
 function setImage(info: ImageInfo) {

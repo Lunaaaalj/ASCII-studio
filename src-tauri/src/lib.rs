@@ -5,6 +5,7 @@ pub mod engine;
 pub mod export;
 pub mod fonts;
 pub mod grid;
+pub mod pattern;
 pub mod pipeline;
 pub mod preprocess;
 pub mod raster;

@@ -1,7 +1,7 @@
 //! Interleaves the photo with the ASCII render along lines and curves.
 //! The preview overlay and the PNG/GIF export both come from here.
 
-use crate::{grid::Rgb, settings::Blend};
+use crate::{grid::Rgb, pattern::Field, settings::Blend};
 use image::{imageops, Rgba, RgbaImage};
 use rayon::prelude::*;
 use std::f32::consts::TAU;
@@ -47,13 +47,17 @@ pub fn overlay(photo: &RgbaImage, width: u32, height: u32, bg: Rgb, line: Rgb, b
     let photo = imageops::resize(photo, width, height, imageops::FilterType::Triangle);
     let (w, h) = (width as f32, height as f32);
     let unit = w.min(h);
-    let soft = (b.softness * b.size * unit).max(1.0);
+    let field = (b.pattern == "custom").then(|| Field::new(b, width, height));
+    let band = if field.is_some() { 0.14 } else { b.size };
+    let soft = (b.softness * band * unit).max(1.0);
     let line_width = b.line_width / 1000.0 * unit;
-    let ratio = b.ratio.clamp(0.0, 1.0);
+    // A drawn pattern has no band share: its shapes say where the photo goes.
+    let ratio = if field.is_some() { 0.5 } else { b.ratio.clamp(0.0, 1.0) };
     let mut out = RgbaImage::new(width, height);
     out.par_chunks_mut(width as usize * 4).enumerate().for_each(|(y, row)| {
         for (x, pixel) in row.chunks_mut(4).enumerate() {
-            let d = distance(b, w, h, x as f32 + 0.5, y as f32 + 0.5);
+            let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+            let d = field.as_ref().map_or_else(|| distance(b, w, h, px, py), |f| f.at(px, py));
             let (coverage, stroke) = if ratio <= 0.0 || ratio >= 1.0 {
                 (ratio, 0.0)
             } else {

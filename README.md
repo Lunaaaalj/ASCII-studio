@@ -19,7 +19,7 @@ Requires Node and a Rust toolchain.
 - **Live controls:** crop, rotate, flip, color and filter adjustments, tone and curve, dithering, font, weight, italic and spacing. Each has a reset, with undo/redo (⌘Z, ⇧⌘Z).
 - **Color:** two-tone themes, source image colors, gradients, and 16/256-color palettes.
 - **Export:** text, HTML, ANSI, PNG (1×–4×) and animated GIF.
-- **Blend:** alternate between the photo and the ASCII along lines, waves, circles, a spiral or rays; included in PNG and GIF exports.
+- **Blend:** alternate between the photo and the ASCII along lines, waves, circles, a spiral, rays, or your own drawn lines and shapes; included in PNG and GIF exports.
 - **Also:** before/after split (hold Space to peek), built-in looks, randomize, saved presets, drag and drop.
 
 ## Layout

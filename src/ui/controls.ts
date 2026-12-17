@@ -21,6 +21,7 @@ export interface Ui {
   fonts: string[];
   /** Weights and italics of the current font family, as [id, label]. */
   fontStyles: [string, string][];
+  patternPanel: () => Node;
   textInfo: string;
   rebuild: () => void;
 }
@@ -73,6 +74,25 @@ function sections(ui: Ui): Section[] {
       ],
     },
     {
+      title: "Blend photo + ASCII", open: true, controls: [
+        choice("Pattern", "blend.pattern", [["off", "Off"], ["lines", "Lines"], ["waves", "Waves"], ["circles", "Circles"], ["spiral", "Spiral"], ["rays", "Rays"], ["custom", "My own pattern"]]),
+        { kind: "custom", show: blend("custom"), build: () => ui.patternPanel() },
+        slider("Band size", "blend.size", 0.02, 0.6, 0.01, { show: blend("lines", "waves", "circles", "spiral") }),
+        slider("Arms / rays", "blend.arms", 1, 32, 1, { show: blend("spiral", "rays") }),
+        slider("Photo share", "blend.ratio", 0, 1, 0.01, { show: blend("lines", "waves", "circles", "spiral", "rays") }),
+        slider("Angle", "blend.angle", 0, 180, 1, { show: blend("lines", "waves", "rays", "spiral") }),
+        slider("Shift", "blend.phase", 0, 1, 0.01, { show: blend("lines", "waves", "circles", "spiral", "rays") }),
+        slider("Wave height", "blend.amplitude", 0, 2, 0.05, { show: blend("waves") }),
+        slider("Wave length", "blend.wavelength", 0.05, 2, 0.01, { show: blend("waves") }),
+        slider("Center X", "blend.centerX", 0, 1, 0.01, { show: blend("circles", "spiral", "rays") }),
+        slider("Center Y", "blend.centerY", 0, 1, 0.01, { show: blend("circles", "spiral", "rays") }),
+        slider("Soft edges", "blend.softness", 0, 0.5, 0.01, { show: blend() }),
+        slider("Outline", "blend.lineWidth", 0, 20, 0.5, { show: blend(), zero: "off" }),
+        { kind: "color", label: "Outline color", path: "blend.lineColor", show: blend() },
+        toggle("Swap sides", "blend.swap", blend()),
+      ],
+    },
+    {
       title: "Size & font", open: true, controls: [
         slider("Columns", "layout.columns", 20, 400, 1),
         choice("Font", "layout.fontFamily", () => ui.fonts.map((f) => [f, f === BUNDLED_FONT ? `${f} (bundled)` : f])),
@@ -110,24 +130,6 @@ function sections(ui: Ui): Section[] {
         { kind: "color", label: "Background", path: "color.bg" },
         slider("Hide faint", "color.hideFaint", 0, 64, 1, { zero: "off" }),
         { kind: "custom", build: () => quantize(ui) },
-      ],
-    },
-    {
-      title: "Blend photo + ASCII", open: true, controls: [
-        choice("Pattern", "blend.pattern", [["off", "Off"], ["lines", "Lines"], ["waves", "Waves"], ["circles", "Circles"], ["spiral", "Spiral"], ["rays", "Rays"]]),
-        slider("Band size", "blend.size", 0.02, 0.6, 0.01, { show: blend("lines", "waves", "circles", "spiral") }),
-        slider("Arms / rays", "blend.arms", 1, 32, 1, { show: blend("spiral", "rays") }),
-        slider("Photo share", "blend.ratio", 0, 1, 0.01, { show: blend() }),
-        slider("Angle", "blend.angle", 0, 180, 1, { show: blend("lines", "waves", "rays", "spiral") }),
-        slider("Shift", "blend.phase", 0, 1, 0.01, { show: blend() }),
-        slider("Wave height", "blend.amplitude", 0, 2, 0.05, { show: blend("waves") }),
-        slider("Wave length", "blend.wavelength", 0.05, 2, 0.01, { show: blend("waves") }),
-        slider("Center X", "blend.centerX", 0, 1, 0.01, { show: blend("circles", "spiral", "rays") }),
-        slider("Center Y", "blend.centerY", 0, 1, 0.01, { show: blend("circles", "spiral", "rays") }),
-        slider("Soft edges", "blend.softness", 0, 0.5, 0.01, { show: blend() }),
-        slider("Divider", "blend.lineWidth", 0, 20, 0.5, { show: blend(), zero: "off" }),
-        { kind: "color", label: "Divider color", path: "blend.lineColor", show: blend() },
-        toggle("Swap sides", "blend.swap", blend()),
       ],
     },
     {

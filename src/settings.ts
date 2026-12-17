@@ -1,6 +1,20 @@
 /** Mirrors `src-tauri/src/settings.rs`. */
 export const BUNDLED_FONT = "JetBrains Mono";
 
+export interface Shape {
+  kind: "brush" | "divider" | "area";
+  /** Fractions of the picture. */
+  points: [number, number][];
+  smooth: boolean;
+  width: number;
+  copies: number;
+  spacing: number;
+  direction: number;
+  rotate: number;
+  mirrorX: boolean;
+  mirrorY: boolean;
+}
+
 export const defaults = {
   geometry: { crop: { x: 0, y: 0, w: 1, h: 1 }, rotate: 0, flipH: false, flipV: false },
   adjust: { saturation: 1, hue: 0, posterize: 0, luma: "perceptual" },
@@ -21,7 +35,7 @@ export const defaults = {
   color: { mode: "theme", fg: "#4cf08a", bg: "#0a0f0a", stops: ["#440154", "#21918c", "#fde725"], satBoost: 1, quantize: 0, hideFaint: 16 },
   blend: {
     pattern: "off", size: 0.14, ratio: 0.5, angle: 45, phase: 0, amplitude: 0.6, wavelength: 0.5, arms: 2,
-    centerX: 0.5, centerY: 0.5, softness: 0, lineWidth: 0, lineColor: "#ffffff", swap: false,
+    centerX: 0.5, centerY: 0.5, softness: 0, lineWidth: 0, lineColor: "#ffffff", swap: false, shapes: [] as Shape[],
   },
 };
 

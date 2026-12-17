@@ -32,6 +32,9 @@ main { flex: 1; display: flex; min-height: 0; }
 #viewport { flex: 1; overflow: auto; display: flex; padding: 16px; position: relative; }
 #stage { position: relative; margin: auto; flex: none; }
 #art { display: block; }
+#pattern-layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; touch-action: none; z-index: 2; }
+#pattern-layer .outline { fill: none; filter: drop-shadow(0 0 2px #000); pointer-events: none; }
+#pattern-layer .grab { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; }
 #original { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #split { position: absolute; top: 0; bottom: 0; width: 12px; margin-left: -6px; cursor: ew-resize; touch-action: none; }
 #split::after { content: ""; position: absolute; left: 5px; top: 0; bottom: 0; width: 2px; background: var(--accent); }

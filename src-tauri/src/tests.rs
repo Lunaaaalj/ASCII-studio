@@ -304,3 +304,38 @@ fn blend_samples() {
         e.export("png", &std::path::Path::new(&dir).join(format!("{pattern}.png")), &s, 0, 1.0, 0.0).unwrap();
     }
 }
+
+#[test]
+fn drawn_patterns_show_the_photo_where_expected() {
+    use crate::settings::{Blend, Shape};
+    let photo = RgbaImage::from_pixel(10, 10, grey(200));
+    let render = |shape: Shape| {
+        let b = Blend { pattern: "custom".into(), shapes: vec![shape], ..Default::default() };
+        let layer = crate::blend::overlay(&photo, 200, 200, [0; 3], [255; 3], &b);
+        move |x: u32, y: u32| layer.get_pixel(x, y).0[3] > 127
+    };
+    let line = |kind: &str| Shape { kind: kind.into(), points: vec![[0.25, 0.3], [0.25, 0.7]], ..Default::default() };
+
+    let brush = render(line("brush"));
+    assert!(brush(50, 100) && !brush(70, 100) && !brush(50, 10));
+
+    // A divider splits the whole picture, past the ends of the drawn line.
+    let divider = render(line("divider"));
+    assert!(divider(10, 5) != divider(190, 5));
+    assert_eq!(divider(10, 195), divider(10, 5));
+
+    let square = vec![[0.1, 0.1], [0.4, 0.1], [0.4, 0.4], [0.1, 0.4]];
+    let area = Shape { kind: "area".into(), points: square, smooth: false, ..Default::default() };
+    let inside = render(area.clone());
+    assert!(inside(50, 50) && !inside(150, 50));
+
+    let mirrored = render(Shape { mirror_x: true, mirror_y: true, ..area.clone() });
+    assert!([(50, 50), (150, 50), (50, 150), (150, 150)].iter().all(|&(x, y)| mirrored(x, y)));
+    assert!(!mirrored(100, 100));
+
+    let copied = render(Shape { copies: 3, spacing: 0.4, ..line("brush") });
+    assert!(copied(50, 100) && copied(130, 100) && !copied(90, 100));
+
+    // Too few points draws nothing instead of failing.
+    assert!(!render(Shape { points: vec![[0.5, 0.5]], ..Default::default() })(100, 100));
+}

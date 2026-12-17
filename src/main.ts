@@ -151,13 +151,13 @@ const openText = (path: string) => attempt(async () => {
   localStorage.setItem(TEXT_KEY, path);
 });
 
-async function pick(name: string, extensions: string[], use: (path: string) => unknown) {
-  const path = await open({ filters: [{ name, extensions }], multiple: false, directory: false });
+async function pick(filters: { name: string; extensions: string[] }[], use: (path: string) => unknown) {
+  const path = await open({ filters, multiple: false, directory: false });
   if (path) await use(path);
 }
 
-$("#open-image").onclick = () => attempt(() => pick("Images", IMAGE_TYPES, openImage));
-$("#open-text").onclick = () => attempt(() => pick("Text", ["txt", "md"], async (path) => {
+$("#open-image").onclick = () => attempt(() => pick([{ name: "Images", extensions: IMAGE_TYPES }], openImage));
+$("#open-text").onclick = () => attempt(() => pick([], async (path) => {
   await openText(path);
   store.change("style.mode", "calligram");
 }));
@@ -231,8 +231,7 @@ async function start() {
     for (const path of payload.paths) {
       const extension = path.split(".").pop()!.toLowerCase();
       if (IMAGE_TYPES.includes(extension)) void openImage(path);
-      else if (extension === "txt" || extension === "md") void openText(path);
-      else status(`Unsupported file type: .${extension}`, true);
+      else void openText(path);
     }
   });
 

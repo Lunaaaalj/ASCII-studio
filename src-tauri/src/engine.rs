@@ -14,6 +14,24 @@ use image::{codecs::gif::{GifEncoder, Repeat}, imageops, Delay, DynamicImage, Im
 use serde::Serialize;
 use std::{fs::File, io::{BufWriter, Cursor}, path::Path, sync::Arc};
 
+/// Accepts any plain-text file whatever its extension, and refuses binary data.
+fn decode_text(bytes: &[u8]) -> Result<String, String> {
+    let utf16 = |rest: &[u8], unit: fn([u8; 2]) -> u16| {
+        let units: Vec<u16> = rest.chunks_exact(2).map(|b| unit([b[0], b[1]])).collect();
+        String::from_utf16_lossy(&units)
+    };
+    let text = match bytes {
+        [0xFF, 0xFE, rest @ ..] => utf16(rest, u16::from_le_bytes),
+        [0xFE, 0xFF, rest @ ..] => utf16(rest, u16::from_be_bytes),
+        _ => String::from_utf8_lossy(bytes).into_owned(),
+    };
+    let unreadable = text.chars().filter(|&c| c == char::REPLACEMENT_CHARACTER).count();
+    if text.contains('\0') || unreadable > text.chars().count() / 10 {
+        return Err("That is not a plain text file".into());
+    }
+    Ok(text)
+}
+
 #[derive(Default)]
 pub struct Engine {
     frames: Vec<Frame>,
@@ -62,11 +80,12 @@ impl Engine {
             return Err("Text file is larger than 2 MB".into());
         }
         let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
-        Ok(self.set_text(String::from_utf8_lossy(&bytes).into_owned()))
+        Ok(self.set_text(decode_text(&bytes)?))
     }
 
     pub fn set_text(&mut self, text: String) -> TextInfo {
-        self.text = text;
+        // Control characters (terminal escapes, byte-order marks) would corrupt the art.
+        self.text = text.chars().filter(|&c| c.is_whitespace() || !(c.is_control() || c == '\u{feff}')).collect();
         let words = self.text.split_whitespace();
         TextInfo { words: words.clone().count(), preview: words.take(12).collect::<Vec<_>>().join(" ") }
     }

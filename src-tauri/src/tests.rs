@@ -225,3 +225,17 @@ fn characters_that_match_the_background_are_blanked() {
     s.color.hide_faint = 0;
     assert_eq!(chars(&mut e, &s)[0][0], '#');
 }
+
+#[test]
+fn text_files_are_judged_by_content_not_extension() {
+    let path = std::env::temp_dir().join(format!("ascii-studio-text-{}", std::process::id()));
+    let mut e = Engine::default();
+    let mut load = |bytes: &[u8]| {
+        std::fs::write(&path, bytes).unwrap();
+        e.load_text(&path).map(|_| ())
+    };
+    assert!(load(b"fn main() {\n\tprintln!(\"<hi>\");\n}\n").is_ok());
+    assert!(load(&[0xFF, 0xFE, b'h', 0, b'i', 0]).is_ok());
+    assert!(load(&[0x89, b'P', b'N', b'G', 0, 0, 0, 13]).is_err());
+    std::fs::remove_file(path).unwrap();
+}

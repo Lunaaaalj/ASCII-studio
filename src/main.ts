@@ -83,7 +83,10 @@ async function refreshSource() {
 
 const playback = new Playback<Grid>($("#playback"), {
   renderAll: () => invoke<Grid[]>("render_all", { settings: store.settings }),
-  show: (grid) => show(grid),
+  show: async (grid) => {
+    await show(grid);
+    await attempt(refreshSource);
+  },
   seek: () => void render(),
 });
 

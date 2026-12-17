@@ -101,8 +101,18 @@ const webcam: Webcam = new Webcam($("#camera-bar"), {
   error: (message) => status(message, true),
 });
 
-const ui: Ui = { store, fonts: [store.settings.layout.fontFamily], textInfo: "", rebuild: () => (syncSidebar = buildSidebar($("#sidebar"), ui)) };
+const ui: Ui = { store, fonts: [store.settings.layout.fontFamily], fontStyles: [["400", "Regular"]], textInfo: "", rebuild: () => (syncSidebar = buildSidebar($("#sidebar"), ui)) };
 let syncSidebar = buildSidebar($("#sidebar"), ui);
+
+let styledFamily = "";
+async function refreshFontStyles() {
+  const family = store.settings.layout.fontFamily;
+  if (family === styledFamily) return;
+  styledFamily = family;
+  const styles = await invoke<{ id: string; label: string }[]>("font_styles", { family });
+  ui.fontStyles = styles.length ? styles.map((s) => [s.id, s.label]) : [["400", "Regular"]];
+  ui.rebuild();
+}
 
 let lastSettings = JSON.stringify(store.settings);
 store.subscribe(() => {
@@ -113,6 +123,7 @@ store.subscribe(() => {
   if (now === lastSettings) return;
   lastSettings = now;
   webcam.retune();
+  void attempt(refreshFontStyles);
   playback.invalidate();
   void render();
 });
@@ -242,6 +253,7 @@ async function start() {
 
   ui.fonts = await invoke<string[]>("list_fonts");
   ui.rebuild();
+  await refreshFontStyles();
 }
 
 void attempt(start);

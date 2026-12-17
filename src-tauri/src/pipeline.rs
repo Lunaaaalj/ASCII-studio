@@ -94,7 +94,7 @@ impl Pipeline {
             .filter
             .get(filter_key, &mut self.runs.filter, || preprocess::filter::apply(&colored, &s.filter));
 
-        let font = fonts.load(&s.layout.font_family);
+        let font = fonts.load(&s.layout.font_family, &s.layout.font_style);
         let aspect = if s.layout.aspect > 0.0 {
             s.layout.aspect
         } else {
@@ -121,10 +121,10 @@ impl Pipeline {
         let dark_bg = is_dark(parse_hex(&s.color.bg));
         // Only the settings the active style reads, so unrelated edits stay cheap.
         let calligram = (s.style.mode == "calligram").then_some((&s.calligram, text));
-        let style_key = key(sample_key, &(&s.tone, &s.style, calligram, dark_bg, &s.layout.font_family));
+        let style_key = key(sample_key, &(&s.tone, &s.style, calligram, dark_bg, &s.layout.font_family, &s.layout.font_style));
         let glyphs = (s.style.mode == "match").then(|| {
             let chars = styles::glyph_match::charset(&s.style);
-            let glyph_key = key(0, &(&s.layout.font_family, &chars, sx, sy));
+            let glyph_key = key(0, &(&s.layout.font_family, &s.layout.font_style, &chars, sx, sy));
             self.glyphs
                 .get(glyph_key, &mut self.glyph_runs, || styles::glyph_match::build(&font, &chars, sx, sy))
         });

@@ -19,6 +19,8 @@ type Section = { title: string; open?: boolean; show?: When; controls: Control[]
 export interface Ui {
   store: Store;
   fonts: string[];
+  /** Weights and italics of the current font family, as [id, label]. */
+  fontStyles: [string, string][];
   textInfo: string;
   rebuild: () => void;
 }
@@ -71,6 +73,7 @@ function sections(ui: Ui): Section[] {
       title: "Size & font", open: true, controls: [
         slider("Columns", "layout.columns", 20, 400, 1),
         choice("Font", "layout.fontFamily", () => ui.fonts.map((f) => [f, f === BUNDLED_FONT ? `${f} (bundled)` : f])),
+        choice("Font style", "layout.fontStyle", () => ui.fontStyles),
         slider("Font size", "layout.fontSize", 6, 32, 1),
         slider("Letter spacing", "layout.letterSpacing", -2, 10, 0.5),
         slider("Line height", "layout.lineHeight", 0.8, 2, 0.05),
@@ -208,7 +211,13 @@ export function buildSidebar(root: HTMLElement, ui: Ui): () => void {
     if (c.kind === "select") {
       const options = typeof c.options === "function" ? c.options() : c.options;
       input = select(options, value(), (v) => store.change(c.path, v));
-      sync = () => { input.value = value(); };
+      sync = () => {
+        input.value = value();
+        // A font without the chosen weight shows Regular; the setting is kept for other fonts.
+        const select = input as HTMLSelectElement;
+        if (select.selectedIndex < 0) select.value = "400";
+        if (select.selectedIndex < 0) select.selectedIndex = 0;
+      };
     } else if (c.kind === "toggle") {
       const box = el("input", { type: "checkbox" });
       box.onchange = () => store.change(c.path, box.checked);

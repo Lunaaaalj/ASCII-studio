@@ -16,7 +16,7 @@ Requires Node and a Rust toolchain.
 ## Features
 
 - **Styles:** density ramp, Braille, half blocks, edge/line art, font matched (SSIM), and calligram (the image's shape filled with words from any plain text file, including code).
-- **Live controls:** crop, rotate, flip, color and filter adjustments, tone and curve, dithering, font and spacing. Each has a reset, with undo/redo (⌘Z, ⇧⌘Z).
+- **Live controls:** crop, rotate, flip, color and filter adjustments, tone and curve, dithering, font, weight, italic and spacing. Each has a reset, with undo/redo (⌘Z, ⇧⌘Z).
 - **Color:** two-tone themes, source image colors, gradients, and 16/256-color palettes.
 - **Export:** text, HTML, ANSI, PNG (1×–4×) and animated GIF.
 - **Also:** before/after split (hold Space to peek), built-in looks, randomize, saved presets, drag and drop.

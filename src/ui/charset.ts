@@ -40,7 +40,7 @@ export function charsetEditor(store: Store): HTMLElement {
   const reverse = el("button", { onclick: () => apply([...current()].reverse().join("")) }, "Reverse");
   const sort = el("button", {
     title: "Order by how much ink each glyph has in the current font",
-    onclick: async () => apply(await invoke<string>("sort_charset", { chars: current(), family: store.settings.layout.fontFamily })),
+    onclick: async () => apply(await invoke<string>("sort_charset", { chars: current(), family: store.settings.layout.fontFamily, style: store.settings.layout.fontStyle })),
   }, "Auto-sort");
   draw();
   return el("div", { className: "section-inner" }, input, strip, el("div", { className: "buttons" }, presets, reverse, sort,

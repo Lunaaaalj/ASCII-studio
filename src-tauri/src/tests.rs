@@ -239,3 +239,16 @@ fn text_files_are_judged_by_content_not_extension() {
     assert!(load(&[0x89, b'P', b'N', b'G', 0, 0, 0, 13]).is_err());
     std::fs::remove_file(path).unwrap();
 }
+
+#[test]
+fn bundled_font_offers_weights_and_italics() {
+    let mut fonts = crate::fonts::Fonts::default();
+    let styles = fonts.styles(crate::fonts::BUNDLED);
+    assert_eq!(styles.len(), 16);
+    assert!(styles.iter().any(|s| s.id == "700i" && s.label == "Bold italic"));
+    let mut ink = |style: &str| {
+        let font = fonts.load(crate::fonts::BUNDLED, style);
+        crate::raster::glyph_mask(&font, 'H', 40, 60, 48.0).iter().sum::<f32>()
+    };
+    assert!(ink("700") > ink("400") && ink("400") > ink("100"));
+}

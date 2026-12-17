@@ -14,6 +14,7 @@ pub mod styles;
 mod tests;
 
 use engine::{Engine, ImageInfo, TextInfo};
+use fonts::FaceStyle;
 use grid::GridDto;
 use settings::Settings;
 use std::{path::PathBuf, sync::Mutex};
@@ -71,14 +72,19 @@ fn list_fonts(state: Shared) -> Vec<String> {
 }
 
 #[tauri::command(async)]
-fn font_bytes(state: Shared, family: String) -> Result<ipc::Response, String> {
-    let bytes = lock(&state).fonts.file_bytes(&family).ok_or("Font file unavailable")?;
+fn font_styles(state: Shared, family: String) -> Vec<FaceStyle> {
+    lock(&state).fonts.styles(&family)
+}
+
+#[tauri::command(async)]
+fn font_bytes(state: Shared, family: String, style: String) -> Result<ipc::Response, String> {
+    let bytes = lock(&state).fonts.file_bytes(&family, &style).ok_or("Font file unavailable")?;
     Ok(ipc::Response::new(bytes))
 }
 
 #[tauri::command(async)]
-fn sort_charset(state: Shared, chars: String, family: String) -> String {
-    lock(&state).sort_charset(&chars, &family)
+fn sort_charset(state: Shared, chars: String, family: String, style: String) -> String {
+    lock(&state).sort_charset(&chars, &family, &style)
 }
 
 #[tauri::command(async)]
@@ -101,7 +107,7 @@ pub fn run() {
         .manage(Mutex::new(Engine::default()))
         .invoke_handler(tauri::generate_handler![
             open_image, load_text, set_text, render, render_all, webcam_frame, source_preview, list_fonts,
-            font_bytes, sort_charset, export
+            font_styles, font_bytes, sort_charset, export
         ])
         .run(tauri::generate_context!())
         .expect("error while running the application");

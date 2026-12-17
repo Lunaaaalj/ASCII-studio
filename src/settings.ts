@@ -9,7 +9,7 @@ export const defaults = {
     brightness: 0, exposure: 0, contrast: 1, gamma: 1, black: 0, mid: 1, white: 1,
     shadows: 0, highlights: 0, curve: [[0, 0], [1, 1]] as [number, number][], invert: false, autoLevel: false,
   },
-  layout: { columns: 120, aspect: 0, fontFamily: BUNDLED_FONT, fontSize: 14, letterSpacing: 0, lineHeight: 1.2 },
+  layout: { columns: 120, aspect: 0, fontFamily: BUNDLED_FONT, fontStyle: "400", fontSize: 14, letterSpacing: 0, lineHeight: 1.2 },
   style: {
     mode: "ramp", charset: " .:-=+*#%@", dither: "none", ditherStrength: 1, brailleThreshold: 0.5,
     edgeThreshold: 0.25, edgeBlur: 0.8, edgesOnly: false, matchSet: "ascii", matchStructure: 0.7,

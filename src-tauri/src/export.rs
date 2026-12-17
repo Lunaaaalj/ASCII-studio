@@ -31,6 +31,8 @@ fn escape(s: &str) -> String {
 
 pub fn to_html(grid: &Grid, layout: &Layout) -> String {
     let mut body = String::new();
+    let weight: u16 = layout.font_style.trim_end_matches('i').parse().unwrap_or(400);
+    let slant = if layout.font_style.ends_with('i') { "italic" } else { "normal" };
     for y in 0..grid.rows {
         for (fg, bg, text) in runs(grid.row(y)) {
             let bg = bg.map(|c| format!(";background:{}", hex(c))).unwrap_or_default();
@@ -40,7 +42,7 @@ pub fn to_html(grid: &Grid, layout: &Layout) -> String {
     }
     format!(
         "<!doctype html>\n<html><head><meta charset=\"utf-8\"><title>ASCII art</title></head>\n\
-         <body style=\"margin:0;background:{}\">\n<pre style=\"font-family:'{}',monospace;font-size:{}px;\
+         <body style=\"margin:0;background:{}\">\n<pre style=\"font-family:'{}',monospace;font-size:{}px;font-weight:{weight};font-style:{slant};\
          line-height:{};letter-spacing:{}px;margin:0;padding:16px\">{body}</pre>\n</body></html>\n",
         hex(grid.bg),
         escape(&layout.font_family.replace('\'', "")),

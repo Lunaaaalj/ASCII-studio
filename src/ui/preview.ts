@@ -1,29 +1,32 @@
 import { invoke } from "@tauri-apps/api/core";
-import bundledUrl from "../../src-tauri/fonts/JetBrainsMono-Regular.ttf?url";
-import { BUNDLED_FONT, type Grid, type Settings } from "../settings";
+import type { Grid, Settings } from "../settings";
 
 /** Dot bit for each [row][column], as in `styles/blocks.rs`. */
 const BRAILLE = [[0x01, 0x08], [0x02, 0x10], [0x04, 0x20], [0x40, 0x80]];
 const MAX_PIXELS = 24_000_000;
 
 const bytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-const faces = new Map<string, Promise<string>>();
+/** What goes before and after the size in a canvas `font` string. */
+type Face = { prefix: string; family: string };
+const faces = new Map<string, Promise<Face>>();
 
 /** Loads the same font file Rust rasterises with, falling back to the installed family name. */
-function loadFont(family: string): Promise<string> {
-  let face = faces.get(family);
+function loadFont(family: string, style: string): Promise<Face> {
+  const key = `${family} ${style}`;
+  let face = faces.get(key);
   if (!face) {
     face = (async () => {
-      const name = `art ${family}`;
+      const name = `art ${key}`;
       try {
-        const source = family === BUNDLED_FONT ? `url(${bundledUrl})` : await invoke<ArrayBuffer>("font_bytes", { family });
+        const source = await invoke<ArrayBuffer>("font_bytes", { family, style });
         document.fonts.add(await new FontFace(name, source).load());
-        return `"${name}"`;
+        return { prefix: "", family: `"${name}"` };
       } catch {
-        return `"${family}", monospace`;
+        const slant = style.endsWith("i") ? "italic " : "";
+        return { prefix: `${slant}${parseInt(style) || 400} `, family: `"${family}", monospace` };
       }
     })();
-    faces.set(family, face);
+    faces.set(key, face);
   }
   return face;
 }
@@ -33,7 +36,7 @@ export class Preview {
   zoom: number | null = null;
   grid: Grid | null = null;
   private layout!: Settings["layout"];
-  private family = "monospace";
+  private face: Face = { prefix: "", family: "monospace" };
 
   constructor(private canvas: HTMLCanvasElement, private viewport: HTMLElement, private onZoom: (z: number) => void) {
     new ResizeObserver(() => this.zoom === null && this.draw()).observe(viewport);
@@ -53,7 +56,7 @@ export class Preview {
   }
 
   async show(grid: Grid, layout: Settings["layout"]) {
-    this.family = await loadFont(layout.fontFamily);
+    this.face = await loadFont(layout.fontFamily, layout.fontStyle);
     this.grid = grid;
     this.layout = { ...layout };
     this.draw();
@@ -73,7 +76,7 @@ export class Preview {
     if (!grid || !this.viewport.clientWidth) return;
     const g = this.canvas.getContext("2d")!;
     const { fontSize, letterSpacing, lineHeight } = this.layout;
-    const font = (size: number) => `${size}px ${this.family}`;
+    const font = (size: number) => `${this.face.prefix}${size}px ${this.face.family}`;
     g.font = font(100);
     const cw = Math.max(1, (g.measureText("M").width / 100) * fontSize + letterSpacing);
     const ch = fontSize * lineHeight;

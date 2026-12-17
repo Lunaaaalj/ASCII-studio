@@ -110,6 +110,8 @@ pub struct Layout {
     /// Cell width / height. 0 derives it from the font.
     pub aspect: f32,
     pub font_family: String,
+    /// Weight plus "i" for italic, e.g. "700i".
+    pub font_style: String,
     pub font_size: f32,
     pub letter_spacing: f32,
     pub line_height: f32,
@@ -121,6 +123,7 @@ impl Default for Layout {
             columns: 120,
             aspect: 0.0,
             font_family: crate::fonts::BUNDLED.into(),
+            font_style: "400".into(),
             font_size: 14.0,
             letter_spacing: 0.0,
             line_height: 1.2,

@@ -129,8 +129,8 @@ impl Engine {
         Ok(format!("data:image/png;base64,{}", STANDARD.encode(png.into_inner())))
     }
 
-    pub fn sort_charset(&mut self, chars: &str, family: &str) -> String {
-        let font = self.fonts.load(family);
+    pub fn sort_charset(&mut self, chars: &str, family: &str, style: &str) -> String {
+        let font = self.fonts.load(family, style);
         let advance = crate::fonts::advance(&font);
         let px = 32.0 / advance;
         let h = (px * 1.2) as usize;
@@ -145,7 +145,7 @@ impl Engine {
 
     /// `fps` 0 keeps the GIF's own frame delays.
     pub fn export(&mut self, format: &str, path: &Path, s: &Settings, index: usize, scale: f32, fps: f32) -> Result<(), String> {
-        let font = self.fonts.load(&s.layout.font_family);
+        let font = self.fonts.load(&s.layout.font_family, &s.layout.font_style);
         let scale = scale.clamp(0.25, 4.0);
         let io = |e: std::io::Error| e.to_string();
         if format == "gif" {

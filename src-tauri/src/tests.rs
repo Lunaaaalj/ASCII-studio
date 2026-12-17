@@ -1,0 +1,197 @@
+use crate::{
+    dither,
+    engine::Engine,
+    export,
+    preprocess::{geometry, tone},
+    settings::{Geometry, Settings, Tone},
+    sources::{self, Loaded},
+};
+use image::{codecs::gif::GifEncoder, Rgba, RgbaImage};
+
+fn engine_with(img: RgbaImage) -> Engine {
+    let mut e = Engine::default();
+    e.set_frames(Loaded { frames: vec![img], delays_ms: vec![0], truncated: false });
+    e
+}
+
+fn grey(v: u8) -> Rgba<u8> {
+    Rgba([v, v, v, 255])
+}
+
+fn settings(mode: &str, columns: u32) -> Settings {
+    let mut s = Settings::default();
+    s.style.mode = mode.into();
+    s.layout.columns = columns;
+    s.layout.aspect = 0.5;
+    s
+}
+
+fn chars(e: &mut Engine, s: &Settings) -> Vec<Vec<char>> {
+    let g = e.render(s, 0).unwrap();
+    (0..g.rows).map(|y| g.row(y).iter().map(|c| c.ch).collect()).collect()
+}
+
+#[test]
+fn ramp_follows_brightness_and_flips_on_light_background() {
+    let img = RgbaImage::from_fn(200, 40, |x, _| grey((x * 255 / 199) as u8));
+    let mut e = engine_with(img);
+    let mut s = settings("ramp", 40);
+    let level = |c: char| s.style.charset.chars().position(|r| r == c).unwrap();
+    let row: Vec<usize> = chars(&mut e, &s)[0].iter().map(|&c| level(c)).collect();
+    assert!(row.windows(2).all(|w| w[0] <= w[1]), "{row:?}");
+    assert_eq!((row[0], row[39]), (0, 9));
+    s.color.bg = "#ffffff".into();
+    assert_eq!(chars(&mut e, &s)[0][0], '@', "dark pixels get ink on paper");
+}
+
+#[test]
+fn braille_sets_the_right_dots() {
+    // One 2x4 cell per 8x16 block; light only the top-left and bottom-right dots.
+    let img = RgbaImage::from_fn(64, 128, |x, y| {
+        let (dx, dy) = ((x % 8) / 4, (y % 16) / 4);
+        grey(if (dx, dy) == (0, 0) || (dx, dy) == (1, 3) { 255 } else { 0 })
+    });
+    let out = chars(&mut engine_with(img), &settings("braille", 8));
+    assert_eq!(out[1][3], char::from_u32(0x2800 | 0x01 | 0x80).unwrap());
+}
+
+#[test]
+fn edges_follow_direction() {
+    let bar = RgbaImage::from_fn(200, 200, |x, _| grey(if (80..120).contains(&x) { 255 } else { 0 }));
+    let mut s = settings("edges", 40);
+    s.style.edges_only = true;
+    let out = chars(&mut engine_with(bar), &s);
+    let row = &out[out.len() / 2];
+    assert!(row.contains(&'|') && !row.contains(&'-'), "{row:?}");
+
+    let below_diagonal = RgbaImage::from_fn(200, 200, |x, y| grey(if y > x { 255 } else { 0 }));
+    let all: String = chars(&mut engine_with(below_diagonal), &s).concat().iter().collect();
+    assert!(all.contains('\\') && !all.contains('/'), "{all}");
+}
+
+#[test]
+fn calligram_fills_only_the_shape_in_reading_order() {
+    let circle = RgbaImage::from_fn(200, 200, |x, y| {
+        let d = ((x as f32 - 100.0).powi(2) + (y as f32 - 100.0).powi(2)).sqrt();
+        grey(if d < 90.0 { 0 } else { 255 })
+    });
+    let mut e = engine_with(circle);
+    e.set_text("alpha beta gamma delta".into());
+    let out = chars(&mut e, &settings("calligram", 40));
+    assert_eq!((out[0][0], out[out.len() - 1][39]), (' ', ' '));
+    let text: String = out.concat().iter().collect();
+    let words: Vec<&str> = text.split_whitespace().collect();
+    assert!(words.len() > 8);
+    for (i, w) in words.iter().enumerate() {
+        assert_eq!(*w, ["alpha", "beta", "gamma", "delta"][i % 4], "{words:?}");
+    }
+}
+
+#[test]
+fn every_style_renders_and_exports() {
+    let img = RgbaImage::from_fn(120, 80, |x, y| Rgba([(x * 2) as u8, (y * 3) as u8, 128, if x < 10 { 0 } else { 255 }]));
+    let mut e = engine_with(img);
+    e.set_text("some words <&> here".into());
+    let dir = std::env::temp_dir().join(format!("ascii-studio-test-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    for mode in ["ramp", "braille", "halfblock", "edges", "match", "calligram"] {
+        let mut s = settings(mode, 30);
+        s.color.mode = "source".into();
+        let grid = e.render(&s, 0).unwrap();
+        assert_eq!(grid.cells.len(), grid.cols * grid.rows);
+        for format in ["txt", "html", "ansi", "png", "gif"] {
+            let path = dir.join(format!("{mode}.{format}"));
+            e.export(format, &path, &s, 0, 1.0, 0.0).unwrap();
+            assert!(std::fs::metadata(path).unwrap().len() > 0);
+        }
+        let txt = export::to_txt(&grid);
+        assert_eq!(txt.lines().count(), grid.rows);
+        let [r, g, b] = grid.cells[5].fg;
+        assert!(export::to_ansi(&grid, 0).contains(&format!("38;2;{r};{g};{b}m")));
+        let html = export::to_html(&grid, &s.layout);
+        assert_eq!(html.matches("<span").count(), html.matches("</span>").count());
+        assert!(!html.contains("<&>"));
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn tone_changes_reuse_earlier_stages() {
+    let mut e = engine_with(RgbaImage::from_pixel(50, 50, grey(90)));
+    let mut s = settings("ramp", 20);
+    e.render(&s, 0).unwrap();
+    s.tone.exposure = 1.0;
+    e.render(&s, 0).unwrap();
+    s.color.fg = "#ff0000".into();
+    e.render(&s, 0).unwrap();
+    let r = &e.pipeline.runs;
+    assert_eq!((r.geometry, r.color, r.filter, r.sample, r.style), (1, 1, 1, 1, 2));
+    s.geometry.flip_h = true;
+    e.render(&s, 0).unwrap();
+    assert_eq!(e.pipeline.runs.geometry, 2);
+    assert_eq!(e.pipeline.runs.sample, 2);
+}
+
+#[test]
+fn geometry_round_trips() {
+    let img = RgbaImage::from_fn(7, 4, |x, y| grey((x + y * 7) as u8 * 9));
+    let quarter = Geometry { rotate: 90.0, ..Default::default() };
+    let mut turned = img.clone();
+    for _ in 0..4 {
+        turned = geometry::apply(&turned, &quarter);
+    }
+    assert_eq!(turned, img);
+    let flip = Geometry { flip_h: true, ..Default::default() };
+    assert_eq!(geometry::apply(&geometry::apply(&img, &flip), &flip), img);
+    let odd = geometry::apply(&img, &Geometry { rotate: 30.0, ..Default::default() });
+    assert!(odd.width() > 7 && odd.get_pixel(0, 0).0[3] == 0);
+}
+
+#[test]
+fn default_tone_is_identity_and_curve_passes_through_points() {
+    let identity = tone::Lut::new(&Tone::default(), (0.0, 1.0));
+    for i in 0..=20 {
+        let v = i as f32 / 20.0;
+        assert!((identity.apply(v) - v).abs() < 0.002);
+    }
+    let lut = tone::Lut::new(&Tone { curve: vec![[0.0, 0.0], [0.5, 0.8], [1.0, 1.0]], ..Default::default() }, (0.0, 1.0));
+    assert!((lut.apply(0.5) - 0.8).abs() < 0.01);
+}
+
+#[test]
+fn dithering_preserves_average_brightness() {
+    let flat = vec![0.3; 64 * 64];
+    for method in ["floyd", "atkinson", "bayer4", "bayer8"] {
+        let mean = dither::quantize(&flat, 64, 2, method, 1.0).iter().sum::<usize>() as f32 / flat.len() as f32;
+        // Atkinson deliberately discards a quarter of the error.
+        let tolerance = if method == "atkinson" { 0.1 } else { 0.03 };
+        assert!((mean - 0.3).abs() < tolerance, "{method}: {mean}");
+    }
+}
+
+#[test]
+fn gif_frames_are_all_decoded() {
+    let path = std::env::temp_dir().join(format!("ascii-studio-{}.gif", std::process::id()));
+    {
+        let mut encoder = GifEncoder::new(std::fs::File::create(&path).unwrap());
+        for v in [0, 128, 255] {
+            encoder.encode_frame(image::Frame::new(RgbaImage::from_pixel(8, 8, grey(v)))).unwrap();
+        }
+    }
+    let loaded = sources::load(&path).unwrap();
+    std::fs::remove_file(path).unwrap();
+    assert_eq!(loaded.frames.len(), 3);
+    assert!(!loaded.truncated);
+}
+
+#[test]
+fn webcam_frames_parse_and_reject_bad_sizes() {
+    let json = serde_json::to_vec(&Settings::default()).unwrap();
+    let mut body = (json.len() as u32).to_le_bytes().to_vec();
+    body.extend(&json);
+    body.extend([2u32.to_le_bytes(), 2u32.to_le_bytes()].concat());
+    body.extend([255u8; 16]);
+    assert!(sources::parse_webcam(&body).is_ok());
+    assert!(sources::parse_webcam(&body[..body.len() - 1]).is_err());
+    assert!(sources::parse_webcam(&[1]).is_err());
+}

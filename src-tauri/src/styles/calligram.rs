@@ -1,0 +1,147 @@
+//! Fills the image's shape with words from a text, in reading order.
+
+use super::{Tile, Toned};
+use crate::settings::Calligram;
+
+pub fn render(t: &Toned, c: &Calligram, text: &str) -> Vec<Tile> {
+    let base = t.tiles(std::iter::repeat(' ').take(t.cols * t.rows));
+    let mask = mask(t.cols, t.rows, &base, c);
+    let words: Vec<Vec<char>> = text.split_whitespace().map(|w| w.chars().collect()).collect();
+    let chars = flow(&mask, t.cols, &words, c);
+    base.into_iter()
+        .zip(chars)
+        .map(|(tile, ch)| Tile { ch: apply_case(ch, &c.case, tile.ink), ..tile })
+        .collect()
+}
+
+fn mask(cols: usize, rows: usize, tiles: &[Tile], c: &Calligram) -> Vec<bool> {
+    let by_alpha = c.source == "alpha" || (c.source == "auto" && tiles.iter().any(|t| t.alpha < 0.99));
+    let mut mask: Vec<bool> = tiles
+        .iter()
+        .map(|t| {
+            if by_alpha {
+                (t.alpha > c.threshold) != c.invert
+            } else {
+                t.alpha >= 0.5 && (t.luma < c.threshold) != c.invert
+            }
+        })
+        .collect();
+    for _ in 0..c.grow.unsigned_abs() {
+        mask = morph(&mask, cols, rows, c.grow > 0);
+    }
+    if c.outline {
+        let mut inner = mask.clone();
+        for _ in 0..c.outline_width.max(1) {
+            inner = morph(&inner, cols, rows, false);
+        }
+        mask = mask.iter().zip(inner).map(|(&m, i)| m && !i).collect();
+    }
+    mask
+}
+
+/// One step of 4-neighbour dilation or erosion. Off-grid counts as outside.
+fn morph(mask: &[bool], cols: usize, rows: usize, dilate: bool) -> Vec<bool> {
+    (0..mask.len())
+        .map(|i| {
+            let (x, y) = (i % cols, i / cols);
+            let near = [
+                Some(mask[i]),
+                (x > 0).then(|| mask[i - 1]),
+                (x + 1 < cols).then(|| mask[i + 1]),
+                (y > 0).then(|| mask[i - cols]),
+                (y + 1 < rows).then(|| mask[i + cols]),
+            ]
+            .map(|v| v.unwrap_or(false));
+            if dilate {
+                near.contains(&true)
+            } else {
+                !near.contains(&false)
+            }
+        })
+        .collect()
+}
+
+/// Horizontal runs of inside cells as (start index, length).
+fn runs(mask: &[bool], cols: usize) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    for (row, line) in mask.chunks(cols).enumerate() {
+        let mut x = 0;
+        while x < cols {
+            let start = x;
+            while x < cols && line[x] {
+                x += 1;
+            }
+            if x > start {
+                out.push((row * cols + start, x - start));
+            }
+            x += 1;
+        }
+    }
+    out
+}
+
+fn flow(mask: &[bool], cols: usize, words: &[Vec<char>], c: &Calligram) -> Vec<char> {
+    let mut out = vec![' '; mask.len()];
+    if words.is_empty() {
+        return out;
+    }
+    let sep = c.separator.chars().next().unwrap_or(' ');
+    let runs = runs(mask, cols);
+    let longest = runs.iter().map(|r| r.1).max().unwrap_or(0);
+    // `word` counts up forever; `offset` is how much of it is already placed.
+    let (mut word, mut offset) = (0usize, 0usize);
+    let exhausted = |word: usize| !c.repeat && word >= words.len();
+
+    for (start, len) in runs {
+        let mut pos = 0;
+        while pos < len && !exhausted(word) {
+            let current = &words[word % words.len()];
+            if c.keep_words {
+                let gap = usize::from(pos > 0);
+                let rest = &current[offset..];
+                let fits = rest.len() + gap <= len - pos;
+                // A word longer than every run would otherwise block the text forever.
+                let split = !fits && pos == 0 && current.len() > longest;
+                if !fits && !split {
+                    out[start + pos..start + len].fill(sep);
+                    break;
+                }
+                if gap == 1 {
+                    out[start + pos] = sep;
+                    pos += 1;
+                }
+                let n = rest.len().min(len - pos);
+                out[start + pos..start + pos + n].copy_from_slice(&rest[..n]);
+                pos += n;
+                offset += n;
+                if offset == current.len() {
+                    word += 1;
+                    offset = 0;
+                }
+            } else if offset == current.len() {
+                if pos > 0 {
+                    out[start + pos] = sep;
+                    pos += 1;
+                }
+                word += 1;
+                offset = 0;
+            } else {
+                out[start + pos] = current[offset];
+                pos += 1;
+                offset += 1;
+            }
+        }
+    }
+    out
+}
+
+fn apply_case(ch: char, mode: &str, ink: f32) -> char {
+    let upper = match mode {
+        "upper" => true,
+        "lower" => false,
+        "density" => ink > 0.5,
+        _ => return ch,
+    };
+    let mapped = if upper { ch.to_uppercase().next() } else { ch.to_lowercase().next() };
+    mapped.unwrap_or(ch)
+}
